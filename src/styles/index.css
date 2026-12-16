@@ -1,0 +1,319 @@
+:root {
+    --button-radius: 999px;
+    font-family: Inter, Arial, sans-serif;
+    color: #1e293b;
+    background: #f5f7fb;
+    font-synthesis: none;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+.ant-btn,
+.ant-btn.ant-btn-icon-only,
+.ant-pagination-item,
+.ant-pagination-prev .ant-pagination-item-link,
+.ant-pagination-next .ant-pagination-item-link {
+    border-radius: var(--button-radius);
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background: #f5f7fb;
+}
+
+.app-layout {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.app-layout > .ant-layout {
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.app-sidebar {
+    background: #0f172a !important;
+    position: relative;
+    height: 100%;
+    min-height: 0;
+}
+
+.app-sidebar .ant-layout-sider-children {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.sidebar-brand {
+    height: 80px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    color: white;
+}
+
+.clinic-logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #2563eb;
+    color: white;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    font-weight: 700;
+}
+
+img.clinic-logo {
+    object-fit: contain;
+    background: transparent;
+}
+
+.header-clinic-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    font-size: 17px;
+}
+
+.brand-title {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.brand-subtitle {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.sidebar-section-label {
+    flex-shrink: 0;
+    padding: 18px 24px 10px;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.app-sidebar .ant-menu {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: transparent;
+    border-right: 0;
+}
+
+.app-sidebar .ant-menu-item {
+    margin: 5px 12px;
+    width: calc(100% - 24px);
+    border-radius: 7px;
+}
+
+.app-sidebar .ant-menu-item-selected {
+    background: #2563eb !important;
+}
+
+.sidebar-footer {
+    flex-shrink: 0;
+    margin-top: auto;
+    padding: 20px 15px;
+    text-align: center;
+    font-size: 10px;
+    color: #64748b;
+}
+
+.app-header {
+    height: 72px;
+    flex-shrink: 0;
+    padding: 0 25px;
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #e8edf4;
+    line-height: normal;
+}
+
+.header-left,
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.header-clinic-name {
+    font-size: 16px;
+}
+
+.header-search {
+    width: 210px;
+}
+
+.user-info {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+}
+
+.app-content {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 28px;
+    background: #f5f7fb;
+}
+
+.dashboard-page {
+    max-width: 1600px;
+    margin: 0 auto;
+}
+
+.page-heading,
+.table-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 25px;
+}
+
+.page-heading h3 {
+    margin-bottom: 5px;
+}
+
+.statistics-row {
+    margin-bottom: 25px;
+}
+
+.stat-card,
+.appointments-card {
+    border-radius: 10px;
+    border: 1px solid #e8edf4;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.stat-card .ant-statistic-title {
+    color: #64748b;
+}
+
+.stat-card .ant-statistic-content {
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.appointments-card {
+    margin-top: 10px;
+}
+
+.table-heading h4 {
+    margin-bottom: 5px;
+}
+
+.auth-layout {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px;
+    background: #f5f7fb;
+}
+
+.auth-page {
+    width: 100%;
+    max-width: 430px;
+}
+
+.auth-form-footer {
+    text-align: center;
+    margin-top: 24px;
+}
+
+.auth-link {
+    color: #1677ff;
+    font-weight: 500;
+}
+
+.auth-page-header {
+    margin-bottom: 28px;
+    text-align: center;
+}
+
+.auth-logo {
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 20px;
+    border-radius: 16px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.auth-title.ant-typography {
+    margin-bottom: 8px;
+}
+
+.auth-card {
+    width: 100%;
+    overflow: hidden;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
+.auth-card .ant-card-body {
+    padding: 32px;
+}
+
+.auth-page-footer {
+    margin-top: 24px;
+    text-align: center;
+}
+
+@media (max-width: 480px) {
+    .auth-card .ant-card-body {
+        padding: 24px 20px;
+    }
+}
+
+@media (max-width: 768px) {
+    .app-content {
+        padding: 16px;
+    }
+
+    .app-header {
+        padding: 0 12px;
+    }
+
+    .header-search,
+    .user-info {
+        display: none;
+    }
+
+    .page-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .table-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
