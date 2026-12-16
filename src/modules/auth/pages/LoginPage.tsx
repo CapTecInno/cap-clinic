@@ -1,6 +1,7 @@
 
 import React from "react";
 import { Card, Typography } from "antd";
+import { Link } from "react-router-dom";
 
 import LoginForm from "../components/LoginForm";
 import { clinicConfig } from "../../../config/clinic.config";
@@ -93,8 +94,11 @@ const LoginPage: React.FC = () => {
 
                         <div className="auth-form-footer">
                             <Text type="secondary">
-                                Need access? Ask your clinic administrator for an invitation.
+                                New to the clinic?
                             </Text>
+                            <Link to="/register" className="auth-link">
+                                Sign up with a clinic link
+                            </Link>
                         </div>
                     </Card>
 

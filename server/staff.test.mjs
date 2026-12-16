@@ -5,6 +5,7 @@ import { buildApp } from "./app.mjs";
 const clinic = "10000000-0000-4000-8000-000000000001";
 const id = "20000000-0000-4000-8000-000000000001";
 const path = `/api/clinics/${clinic}/staff/invitations`;
+const signupRequestsPath = `/api/clinics/${clinic}/staff/signup-requests`;
 const payload = { email: "staff@example.invalid", role: "doctor", request_key: randomUUID() };
 const headers = { authorization: "Bearer test-token" };
 function setup(t, options = {}) {
@@ -18,7 +19,9 @@ function setup(t, options = {}) {
       rpc: async (name, args) => {
         calls.push({ name, args });
         if (name === "clinic_access_me") return { error: options.accessError || null, data: options.accessData || null };
+        if (name === options.missingFunction) return { error: { code: "PGRST202", message: "Function not found." } };
         if (options.denied) return { error: { code: "42501", message: "Administrators only." } };
+        if (name === "clinic_signup_list") return { error: null, data: options.requests || [] };
         return { error: null, data: ["clinic_staff_invite_prepare", "clinic_staff_invite_custom_prepare"].includes(name)
           ? { id, email: payload.email, state: "sending", dispatch: !options.retry } : id };
       },
@@ -125,4 +128,33 @@ test("custom staff role assignments and invitations forward role IDs without gra
   assert.equal(calls.find((call) => call.name === "clinic_staff_invite_custom_prepare").args.p_role_id, clinic);
   assert.equal(emailCount(), 1);
   assert.equal((await app.inject({ method: "POST", url: path, headers, payload: { ...payload, role: "admin", custom_role_id: clinic } })).statusCode, 400);
+});
+test("pending signup requests are authenticated, clinic-scoped, and restricted to administrators", async (t) => {
+  const requests = [{ user_id: id, email: payload.email, full_name: "New Staff", requested_at: "2026-01-01T00:00:00Z" }];
+  const { app, calls } = setup(t, { requests });
+  assert.equal((await app.inject({ url: signupRequestsPath })).statusCode, 401);
+  const result = await app.inject({ url: signupRequestsPath, headers });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.json(), { requests });
+  assert.deepEqual(calls[0], { name: "clinic_signup_list", args: { p_clinic_id: clinic } });
+  const denied = setup(t, { denied: true });
+  assert.equal((await denied.app.inject({ url: signupRequestsPath, headers })).statusCode, 403);
+});
+test("pending signup assignment validates roles and forwards only the confirmed request identity", async (t) => {
+  const { app, calls } = setup(t);
+  const assignPath = `${signupRequestsPath}/assign`;
+  const body = { user_id: id, role: "receptionist" };
+  assert.equal((await app.inject({ method: "POST", url: assignPath, headers, payload: body })).statusCode, 200);
+  assert.deepEqual(calls[0], { name: "clinic_signup_assign", args: { p_clinic_id: clinic, p_user_id: id, p_role: "receptionist" } });
+  assert.equal((await app.inject({ method: "POST", url: assignPath, headers, payload: { ...body, role: "owner" } })).statusCode, 400);
+  assert.equal((await app.inject({ method: "POST", url: `${signupRequestsPath}/decline`, headers, payload: { user_id: id } })).statusCode, 200);
+  assert.equal(calls[1].name, "clinic_signup_decline");
+  assert.deepEqual(calls[1].args, { p_clinic_id: clinic, p_user_id: id });
+  assert.equal((await app.inject({ method: "POST", url: assignPath, payload: body })).statusCode, 401);
+});
+test("missing signup approval upgrade reports the required SQL script", async (t) => {
+  const { app } = setup(t, { missingFunction: "clinic_signup_list" });
+  const result = await app.inject({ url: signupRequestsPath, headers });
+  assert.equal(result.statusCode, 503);
+  assert.match(result.json().message, /existing_clinic_self_registration\.sql/);
 });

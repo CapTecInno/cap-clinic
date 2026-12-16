@@ -1,7 +1,7 @@
 
 import React from "react";
-import { Card, Typography } from "antd";
-import { Link } from "react-router-dom";
+import { Alert, Card, Typography } from "antd";
+import { Link, useSearchParams } from "react-router-dom";
 
 import RegisterForm from "../components/RegisterForm";
 import { clinicConfig } from "../../../config/clinic.config";
@@ -9,8 +9,12 @@ import ClinicLogo from "../../../components/ClinicLogo";
 import "./auth.css";
 
 const { Title, Text } = Typography;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const RegisterPage: React.FC = () => {
+    const [searchParams] = useSearchParams();
+    const clinicId = searchParams.get("clinicId") || "";
+    const validClinicLink = uuidPattern.test(clinicId);
     return (
         <main className="auth-container">
 
@@ -50,7 +54,7 @@ const RegisterPage: React.FC = () => {
 
                     <div className="auth-feature">
                         <span className="feature-dot" />
-                        Simple clinic onboarding
+                        Administrator-reviewed clinic access
                     </div>
 
                     <div className="auth-feature">
@@ -83,9 +87,9 @@ const RegisterPage: React.FC = () => {
                             Create your account
                         </Title>
 
-                        <Text className="auth-subtitle">
-                            Join {clinicConfig.clinicName} and simplify your
-                            clinic management.
+                            <Text className="auth-subtitle">
+                                Create an account with your clinic's registration
+                                link. Clinic access is granted after administrator review.
                         </Text>
                     </div>
 
@@ -93,7 +97,14 @@ const RegisterPage: React.FC = () => {
                         bordered={false}
                         className="auth-card"
                     >
-                        <RegisterForm />
+                        {validClinicLink
+                            ? <RegisterForm clinicId={clinicId} />
+                            : <Alert
+                                type="info"
+                                showIcon
+                                message="Registration is by invitation only"
+                                description="Please contact your clinic administrator to receive an invitation. Access to clinic information is granted only after your account has been approved."
+                            />}
 
                         <div className="auth-form-footer">
                             <Text type="secondary">

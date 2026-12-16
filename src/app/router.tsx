@@ -5,6 +5,7 @@ import {
   Route,
   Routes,
   Outlet,
+  useLocation,
 } from "react-router-dom";
 
 import MainLayout from "../layouts/MainLayout";
@@ -19,18 +20,30 @@ import SettingsPage from "../modules/settings/pages/SettingsPage";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
 import { useAuth } from "../contexts/AuthContext";
 import LoginPage from "../modules/auth/pages/LoginPage";
+import RegisterPage from "../modules/auth/pages/RegisterPage";
+import RegisterCompletePage from "../modules/auth/pages/RegisterCompletePage";
 import SetPasswordPage from "../modules/auth/pages/SetPasswordPage";
 import PermissionRoute, { AccessLanding } from "../components/auth/PermissionRoute";
 
 const GuestRoute: React.FC = () => {
   const { user, loading } = useAuth();
+  const location = useLocation();
+  const returnTo = (location.state as { returnTo?: unknown } | null)?.returnTo;
 
   if (loading) {
     return <div>Loading application...</div>;
   }
 
   if (user) {
-    return <Navigate to="/" replace />;
+    const clinicId = new URLSearchParams(location.search).get("clinicId");
+    const clinicDestination = location.pathname === "/register" && clinicId
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clinicId)
+      ? `/register/complete?clinicId=${encodeURIComponent(clinicId)}`
+      : null;
+    return <Navigate
+      to={clinicDestination || (typeof returnTo === "string" && returnTo.startsWith("/register/complete?clinicId=") ? returnTo : "/")}
+      replace
+    />;
   }
 
   return <Outlet />;
@@ -54,11 +67,13 @@ const AppRouter: React.FC = () => {
         </Route>
 
         <Route path="/set-password" element={<SetPasswordPage />} />
+        <Route path="/register/complete" element={<RegisterCompletePage />} />
 
         {/* Guest authentication routes */}
         <Route element={<GuestRoute />}>
           <Route element={<AuthLayout />}>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
           </Route>
         </Route>
 

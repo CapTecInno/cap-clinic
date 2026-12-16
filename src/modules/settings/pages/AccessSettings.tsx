@@ -4,13 +4,17 @@ import { useNavigate } from "react-router-dom";
 import { useStaffAccess } from "../../../hooks/useStaffAccess";
 import { permissionScreens, type EditableRole, type Permission } from "../../../config/permissions";
 import { clinicTime } from "../../appointments/appointment.utils";
-import { accessApi, type AccessDefinitions, type CustomRole, type RoleAssignment, type StaffDirectory, type StaffInvitation, type StaffMember } from "../access.api";
+import { accessApi, type AccessDefinitions, type CustomRole, type RoleAssignment, type SignupRequest, type StaffDirectory, type StaffInvitation, type StaffMember } from "../access.api";
 
 const roles = [{ value: "admin", label: "Administrator" }, { value: "doctor", label: "Doctor" }, { value: "receptionist", label: "Receptionist" }];
 const roleLabel = (role: string) => role === "owner" ? "Administrator (owner)" : roles.find((item) => item.value === role)?.label || role;
 const assignment = (value: string): RoleAssignment => {
   if (value === "admin" || value === "doctor" || value === "receptionist") return { role: value };
   if (value.startsWith("custom:")) return { role: "doctor", custom_role_id: value.slice(7) };
+  throw new Error("Choose a valid clinic role.");
+};
+const signupAssignment = (value: string): "admin" | EditableRole => {
+  if (value === "admin" || value === "doctor" || value === "receptionist") return value;
   throw new Error("Choose a valid clinic role.");
 };
 const permissionRows = permissionScreens.flatMap((screen) => screen.actions.map((action) => ({
@@ -23,6 +27,10 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
   const navigate = useNavigate();
   const [definitions, setDefinitions] = useState<AccessDefinitions | null>(null);
   const [directory, setDirectory] = useState<StaffDirectory | null>(null);
+  const [signupRequests, setSignupRequests] = useState<SignupRequest[]>([]);
+  const [signupLoading, setSignupLoading] = useState(false);
+  const [signupError, setSignupError] = useState<string | null>(null);
+  const [signupClinicId, setSignupClinicId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,10 +38,12 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
   const [revision, setRevision] = useState(0);
   const [invitationKey, setInvitationKey] = useState<string | null>(null);
   const [editing, setEditing] = useState<StaffMember | null>(null);
+  const [assigning, setAssigning] = useState<SignupRequest | null>(null);
   const [customRoles, setCustomRoles] = useState<CustomRole[]>([]);
   const [customRoleError, setCustomRoleError] = useState<string | null>(null);
   const [form] = Form.useForm<{ email: string; role: string }>();
   const [roleForm] = Form.useForm<{ role: string }>();
+  const [signupForm] = Form.useForm<{ role: string }>();
   const roleOptions = [...roles, ...customRoles.map((item) => ({ value: `custom:${item.id}`, label: item.name }))];
   useEffect(() => {
     const controller = new AbortController();
@@ -44,6 +54,28 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
       : accessApi.staff(clinicId, controller.signal).then((result) => { if (!controller.signal.aborted) setDirectory(result); });
     void load.catch((err: unknown) => { if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Unable to load access definitions."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [clinicId, mode, revision, accessSetupRequired]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setSignupError(null);
+    setSignupClinicId(null);
+    setSignupRequests([]);
+    if (mode !== "staff" || accessSetupRequired) return () => controller.abort();
+    setSignupLoading(true);
+    void accessApi.signupRequests(clinicId, controller.signal).then((result) => {
+      if (!controller.signal.aborted) {
+        setSignupRequests(result.requests);
+        setSignupClinicId(clinicId);
+      }
+    }).catch((err: unknown) => {
+      if (!controller.signal.aborted) {
+        setSignupError(err instanceof Error ? err.message : "Unable to load clinic signup requests.");
+        setSignupClinicId(clinicId);
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setSignupLoading(false);
+    });
     return () => controller.abort();
   }, [clinicId, mode, revision, accessSetupRequired]);
   useEffect(() => {
@@ -69,13 +101,27 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
       [role]: checked ? [...current.roles[role], permission] : current.roles[role].filter((value) => value !== permission),
     } }));
   };
+  const copyRegistrationLink = async () => {
+    const link = new URL("/register", window.location.origin);
+    link.searchParams.set("clinicId", clinicId);
+    setError(null); setSuccess(null);
+    try {
+      await navigator.clipboard.writeText(link.toString());
+      setSuccess("Clinic registration link copied. New accounts remain pending until an administrator assigns a role.");
+    } catch {
+      setError(`Unable to copy the link. Copy it manually: ${link.toString()}`);
+    }
+  };
   return <div className="dashboard-page">
     <Button type="link" onClick={() => navigate("/settings")} style={{ paddingLeft: 0 }}>Back to Settings</Button>
     <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
       <div><Typography.Title level={2}>{mode === "permissions" ? "System permission grants" : "Staff access"}</Typography.Title>
-        <Typography.Text type="secondary">{mode === "permissions" ? "Choose screen and action permissions for each existing staff role." : "Invite staff by email and manage their clinic role. Names and email addresses come from Authentication."}</Typography.Text></div>
+        <Typography.Text type="secondary">{mode === "permissions" ? "Choose screen and action permissions for each existing staff role." : "Invite staff or share a clinic-specific registration link. New signup requests need administrator approval."}</Typography.Text></div>
       <Space><Button loading={loading} disabled={saving} onClick={() => { refreshAccess(); setRevision((value) => value + 1); }}>Reload</Button>
-        {mode === "staff" && <Button type="primary" disabled={saving || accessSetupRequired} onClick={() => { form.resetFields(); setInvitationKey(crypto.randomUUID()); setError(null); }}>Invite staff</Button>}</Space>
+        {mode === "staff" && <>
+          <Button disabled={saving || accessSetupRequired || signupLoading || signupClinicId !== clinicId || Boolean(signupError)} onClick={() => void copyRegistrationLink()}>Copy sign-up link</Button>
+          <Button type="primary" disabled={saving || accessSetupRequired} onClick={() => { form.resetFields(); setInvitationKey(crypto.randomUUID()); setError(null); }}>Invite staff</Button>
+        </>}</Space>
     </Space>
     {error && <Alert showIcon type="error" message={error} style={{ marginBottom: 16 }} />}
     {success && <Alert showIcon type="success" message={success} style={{ marginBottom: 16 }} />}
@@ -117,6 +163,22 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
           </Space> },
         ]} />
       </Card>
+      <Card title="Pending sign-up requests" loading={signupLoading || signupClinicId !== clinicId} style={{ marginTop: 20 }}>
+        <Typography.Paragraph type="secondary">Only users who have confirmed their email and requested access through this clinic's registration link appear here. Assigning a role grants clinic access; declining does not delete the user's account.</Typography.Paragraph>
+        {signupError
+          ? <Alert type="info" showIcon message="Pending sign-up requests are not available." description={signupError} />
+          : <Table rowKey="user_id" dataSource={signupClinicId === clinicId ? signupRequests : []} pagination={false} scroll={{ x: 650 }} columns={[
+            { title: "Name", dataIndex: "full_name" },
+            { title: "Authentication email", dataIndex: "email" },
+            { title: "Requested", dataIndex: "requested_at", render: (date: string) => clinicTime(date).format("DD MMM YYYY, h:mm A") },
+            { title: "", key: "actions", render: (_: unknown, request: SignupRequest) => <Space>
+              <Button disabled={saving} onClick={() => { setAssigning(request); signupForm.resetFields(); signupForm.setFieldsValue({ role: "receptionist" }); }}>Assign role</Button>
+              <Popconfirm title="Decline this clinic access request? The account will not be deleted." onConfirm={() => void run(() => accessApi.declineSignup(clinicId, request.user_id), "Signup request declined.")}>
+                <Button disabled={saving}>Decline</Button>
+              </Popconfirm>
+            </Space> },
+          ]} />}
+      </Card>
     </>}
     <Modal title="Invite clinic staff" visible={Boolean(invitationKey)} confirmLoading={saving} closable={!saving} maskClosable={!saving}
       cancelButtonProps={{ disabled: saving }} onCancel={() => setInvitationKey(null)} onOk={() => form.submit()} okText="Send invitation">
@@ -134,6 +196,15 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
       <Form form={roleForm} layout="vertical" disabled={saving} onFinish={(values) => {
         if (editing) void run(() => accessApi.role(clinicId, editing.user_id, assignment(values.role)), "Staff role updated.", () => setEditing(null));
       }}><Form.Item name="role" label="Clinic role" rules={[{ required: true }]}><Select options={roleOptions} /></Form.Item></Form>
+      {error && <Alert type="error" showIcon message={error} />}
+    </Modal>
+    <Modal title={`Assign clinic role / ${assigning?.email || ""}`} visible={Boolean(assigning)} confirmLoading={saving}
+      closable={!saving} maskClosable={!saving} cancelButtonProps={{ disabled: saving }} onCancel={() => setAssigning(null)} onOk={() => signupForm.submit()}>
+      <Form form={signupForm} layout="vertical" disabled={saving} onFinish={(values) => {
+        if (assigning) void run(() => accessApi.assignSignup(clinicId, assigning.user_id, signupAssignment(values.role)), "Account assigned to this clinic.", () => setAssigning(null));
+      }}>
+        <Form.Item name="role" label="Clinic role" rules={[{ required: true }]}><Select options={roles} /></Form.Item>
+      </Form>
       {error && <Alert type="error" showIcon message={error} />}
     </Modal>
   </div>;
