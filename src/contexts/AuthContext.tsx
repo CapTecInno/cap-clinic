@@ -19,7 +19,8 @@ interface AuthContextType {
   register: (
     fullName: string,
     email: string,
-    password: string
+    password: string,
+    clinicId: string
   ) => Promise<{ session: Session | null }>;
   logout: () => Promise<void>;
 }
@@ -74,13 +75,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const register = async (
     fullName: string,
     email: string,
-    password: string
+    password: string,
+    clinicId: string
   ) => {
     const data = await authService.register({
       fullName,
       email,
       password,
-    });
+    }, clinicId);
 
     return { session: data.session };
   };

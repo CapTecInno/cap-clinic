@@ -24,12 +24,14 @@ export const authService = {
     return data;
   },
 
-  async register(payload: RegisterPayload) {
+  async register(payload: RegisterPayload, clinicId: string) {
+    const redirect = new URL('/register/complete', window.location.origin);
+    redirect.searchParams.set('clinicId', clinicId);
     const { data, error } = await supabase.auth.signUp({
       email: payload.email,
       password: payload.password,
       options: {
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: redirect.toString(),
         data: {
           full_name: payload.fullName,
         },
@@ -41,12 +43,14 @@ export const authService = {
     return data;
   },
 
-  async resendConfirmation(email: string) {
+  async resendConfirmation(email: string, clinicId: string) {
+    const redirect = new URL('/register/complete', window.location.origin);
+    redirect.searchParams.set('clinicId', clinicId);
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: redirect.toString(),
       },
     });
 

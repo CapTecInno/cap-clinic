@@ -42,7 +42,7 @@ async function createDatabase(roleType = "text", customRoles = false) {
       create schema auth;
       grant usage on schema auth to authenticated,anon;
       create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
-      create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}',invited_at timestamptz,last_sign_in_at timestamptz);
+      create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}',invited_at timestamptz,last_sign_in_at timestamptz,email_confirmed_at timestamptz);
       create table public.clinics(id uuid primary key,name text,email text,phone text,address text);
       create table public.profiles(id uuid primary key,full_name text);
       create type public.clinic_staff_role_type as enum('owner','admin','doctor','receptionist');
@@ -65,7 +65,7 @@ async function createDatabase(roleType = "text", customRoles = false) {
       create policy broad_doctors on public.doctors for all to public using(true) with check(true);
       create policy broad_services on public.services for all to public using(true) with check(true);
     `);
-    for (const script of ["patient_numbering", "appointments", "billing", "access", ...(customRoles ? ["roles"] : [])]) {
+    for (const script of ["patient_numbering", "appointments", "billing", "access", "self_registration", ...(customRoles ? ["roles"] : [])]) {
       await database.exec(await readFile(new URL(`../supabase/existing_clinic_${script}.sql`, import.meta.url), "utf8"));
     }
     return database;
@@ -187,6 +187,73 @@ describe("clinic staff and action permissions", () => {
     await failure(() => db.query("select public.clinic_staff_role($1,$2,'doctor')", [clinic, admin]));
     await actor(receptionist);
     await failure(() => db.query("select public.clinic_staff_invite_prepare($1,'blocked@example.invalid','admin',$2)", [clinic, randomUUID()]));
+  });
+  test("self-registered accounts require confirmed email and clinic-scoped administrator approval", async () => {
+    const newUser = randomUUID();
+    await db.exec("reset role");
+    await db.query(
+      "insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values($1,'pending@example.invalid','{\"full_name\":\"Pending User\"}',now())",
+      [newUser],
+    );
+    await db.exec("set local role authenticated");
+
+    await actor(newUser);
+    await db.query("select public.clinic_signup_request($1)", [clinic]);
+    await db.query("select public.clinic_signup_request($1)", [clinic]);
+    await failure(() => db.query("select * from public.clinic_signup_requests"));
+    assert.equal((await db.query("select role from public.clinic_members where clinic_id=$1 and user_id=$2", [clinic, newUser])).rows.length, 0);
+
+    await failure(() => db.query("select public.clinic_signup_list($1)", [clinic]));
+    await actor(doctorUser);
+    await failure(() => db.query("select public.clinic_signup_list($1)", [clinic]));
+    assert.deepEqual((await db.query("select public.clinic_signup_list($1) as value", [otherClinic])).rows[0].value, []);
+    await failure(() => db.query("select public.clinic_signup_assign($1,$2,'admin')", [clinic, newUser]));
+
+    await actor(admin);
+    const requests = (await db.query("select public.clinic_signup_list($1) as value", [clinic])).rows[0].value;
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].user_id, newUser);
+    assert.equal(requests[0].email, "pending@example.invalid");
+    await failure(() => db.query("select public.clinic_signup_assign($1,$2,'owner')", [clinic, newUser]), "22023");
+    await db.query("select public.clinic_signup_assign($1,$2,'receptionist')", [clinic, newUser]);
+
+    assert.equal((await db.query("select role from public.clinic_members where clinic_id=$1 and user_id=$2", [clinic, newUser])).rows[0].role, "receptionist");
+    assert.equal((await db.query("select full_name from public.profiles where id=$1", [newUser])).rows[0].full_name, "Pending User");
+    assert.deepEqual((await db.query("select public.clinic_signup_list($1) as value", [clinic])).rows[0].value, []);
+  });
+  test("unconfirmed signups cannot request clinic access", async () => {
+    const newUser = randomUUID();
+    await db.exec("reset role");
+    await db.query("insert into auth.users(id,email) values($1,'unconfirmed@example.invalid')", [newUser]);
+    await db.exec("set local role authenticated");
+    await actor(newUser);
+    await failure(() => db.query("select public.clinic_signup_request($1)", [clinic]));
+    await db.exec("reset role");
+    await db.query("update auth.users set email_confirmed_at=now() where id=$1", [doctorUser]);
+    await db.exec("set local role authenticated");
+    await actor(doctorUser);
+    await failure(() => db.query("select public.clinic_signup_request($1)", [clinic]), "22023");
+  });
+  test("administrators can decline a request without deleting the account, and the user may request again", async () => {
+    const newUser = randomUUID();
+    await db.exec("reset role");
+    await db.query(
+      "insert into auth.users(id,email,email_confirmed_at) values($1,'declined@example.invalid',now())",
+      [newUser],
+    );
+    await db.exec("set local role authenticated");
+    await actor(newUser);
+    await db.query("select public.clinic_signup_request($1)", [clinic]);
+    await actor(admin);
+    await db.query("select public.clinic_signup_decline($1,$2)", [clinic, newUser]);
+    assert.deepEqual((await db.query("select public.clinic_signup_list($1) as value", [clinic])).rows[0].value, []);
+    await db.exec("reset role");
+    assert.equal((await db.query("select count(*)::int as count from auth.users where id=$1", [newUser])).rows[0].count, 1);
+    await db.exec("set local role authenticated");
+    await actor(newUser);
+    await db.query("select public.clinic_signup_request($1)", [clinic]);
+    await actor(admin);
+    assert.equal((await db.query("select public.clinic_signup_list($1) as value", [clinic])).rows[0].value.length, 1);
   });
 });
 

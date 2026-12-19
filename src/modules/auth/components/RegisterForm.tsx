@@ -14,6 +14,7 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
+import { authService } from "../../../services/supabase/auth.service";
 
 interface RegisterFormValues {
     fullName: string;
@@ -22,11 +23,14 @@ interface RegisterFormValues {
     confirmPassword: string;
 }
 
-const RegisterForm: React.FC = () => {
+const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
     const [form] = Form.useForm<RegisterFormValues>();
     const [loading, setLoading] = useState(false);
+    const [resending, setResending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
+    const [resendSuccess, setResendSuccess] = useState<string | null>(null);
+    const [pendingEmail, setPendingEmail] = useState("");
 
     const { register } = useAuth();
     const navigate = useNavigate();
@@ -35,24 +39,25 @@ const RegisterForm: React.FC = () => {
         setLoading(true);
         setError(null);
         setSuccess(null);
+        setResendSuccess(null);
 
         try {
             const result = await register(
                 values.fullName.trim(),
                 values.email.trim(),
-                values.password
+                values.password,
+                clinicId
             );
 
             if (result.session) {
-                navigate("/dashboard", { replace: true });
+                navigate(`/register/complete?clinicId=${encodeURIComponent(clinicId)}`, { replace: true });
                 return;
             }
 
+            setPendingEmail(values.email.trim());
             setSuccess(
-                "Please check your inbox and spam folder for a confirmation link before signing in. If the link expires, you can request a new one on the sign-in page."
+                "Check your inbox and spam folder, then open the confirmation link to submit your clinic access request."
             );
-
-            form.resetFields();
         } catch (err) {
             setError(
                 err instanceof Error
@@ -61,6 +66,29 @@ const RegisterForm: React.FC = () => {
             );
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleResend = async () => {
+        let email: string;
+        try {
+            const values = await form.validateFields(["email"]);
+            email = values.email.trim();
+        } catch {
+            return;
+        }
+        setResending(true);
+        setError(null);
+        setSuccess(null);
+        setResendSuccess(null);
+        try {
+            await authService.resendConfirmation(email, clinicId);
+            setPendingEmail(email);
+            setResendSuccess("If this address has an unconfirmed registration, a new confirmation email will arrive shortly.");
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Unable to resend the confirmation email.");
+        } finally {
+            setResending(false);
         }
     };
 
@@ -80,6 +108,14 @@ const RegisterForm: React.FC = () => {
             {success && (
                 <Alert
                     message={success}
+                    type="success"
+                    showIcon
+                    className="mb-5"
+                />
+            )}
+            {resendSuccess && (
+                <Alert
+                    message={resendSuccess}
                     type="success"
                     showIcon
                     className="mb-5"
@@ -199,6 +235,16 @@ const RegisterForm: React.FC = () => {
                         Create Account
                     </Button>
                 </Form.Item>
+                <Button
+                    type="link"
+                    htmlType="button"
+                    loading={resending}
+                    onClick={() => void handleResend()}
+                    block
+                >
+                    Resend confirmation email
+                </Button>
+                {pendingEmail && <div className="text-center text-xs text-gray-500">Confirmation pending for {pendingEmail}</div>}
             </Form>
         </div>
     );

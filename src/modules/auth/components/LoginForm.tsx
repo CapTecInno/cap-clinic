@@ -11,7 +11,7 @@ import {
     MailOutlined,
 } from "@ant-design/icons";
 import { isAuthApiError } from "@supabase/supabase-js";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
 import { authService } from "../../../services/supabase/auth.service";
@@ -24,13 +24,14 @@ interface LoginFormValues {
 const LoginForm: React.FC = () => {
     const [form] = Form.useForm<LoginFormValues>();
     const [loading, setLoading] = useState(false);
-    const [resending, setResending] = useState(false);
     const [resetting, setResetting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
 
     const { login } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const returnTo = (location.state as { returnTo?: unknown } | null)?.returnTo;
 
     const handleSubmit = async (values: LoginFormValues) => {
         setLoading(true);
@@ -39,11 +40,16 @@ const LoginForm: React.FC = () => {
 
         try {
             await login(values.email.trim(), values.password);
-            navigate("/", { replace: true });
+            navigate(
+                typeof returnTo === "string" && returnTo.startsWith("/register/complete?clinicId=")
+                    ? returnTo
+                    : "/",
+                { replace: true }
+            );
         } catch (err) {
             const message =
                 isAuthApiError(err) && err.code === "email_not_confirmed"
-                    ? "Please confirm your email before signing in. Check your inbox and spam folder, or request a new confirmation email below."
+                    ? "Please confirm your email before signing in. Check your inbox and spam folder. For self-registration, reopen your clinic registration link to request another confirmation email; for an invitation, contact your clinic administrator."
                     : err instanceof Error
                     ? err.message
                     : "Unable to sign in. Please try again.";
@@ -51,35 +57,6 @@ const LoginForm: React.FC = () => {
             setError(message);
         } finally {
             setLoading(false);
-        }
-    };
-
-    const handleResend = async () => {
-        let email: string;
-        try {
-            const values = await form.validateFields(["email"]);
-            email = values.email.trim();
-        } catch {
-            return;
-        }
-
-        setResending(true);
-        setError(null);
-        setSuccess(null);
-
-        try {
-            await authService.resendConfirmation(email);
-            setSuccess(
-                "If your account needs confirmation, check your inbox and spam folder for a new link."
-            );
-        } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Unable to resend the confirmation email. Please try again."
-            );
-        } finally {
-            setResending(false);
         }
     };
 
@@ -191,15 +168,6 @@ const LoginForm: React.FC = () => {
                         Sign In
                     </Button>
                 </Form.Item>
-                <Button
-                    type="link"
-                    htmlType="button"
-                    loading={resending}
-                    onClick={() => void handleResend()}
-                    block
-                >
-                    Resend confirmation email
-                </Button>
             </Form>
         </div>
     );

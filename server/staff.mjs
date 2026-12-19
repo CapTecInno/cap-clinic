@@ -7,8 +7,12 @@ const params = { type: "object", required: ["clinicId"], properties: { clinicId:
 export function registerStaffRoutes(app, { url, invitationKey, invitationRedirect, invitationClientFactory }) {
   const rpc = async (request, reply, name, args = {}) => {
     const result = await request.database.rpc(name, { p_clinic_id: request.params.clinicId, ...args });
-    if (result.error) { databaseError(result.error, reply, request.log,
-      name.includes("_custom_") || name === "clinic_staff_assign_custom_role" ? "roles" : "access"); return null; }
+    if (result.error) {
+      const feature = name.startsWith("clinic_signup_") ? "signup"
+        : name.includes("_custom_") || name === "clinic_staff_assign_custom_role" ? "roles" : "access";
+      databaseError(result.error, reply, request.log, feature);
+      return null;
+    }
     return result;
   };
   app.get("/api/clinics/:clinicId/access", { schema: { params } }, async (request, reply) => {
@@ -43,6 +47,24 @@ export function registerStaffRoutes(app, { url, invitationKey, invitationRedirec
   app.get("/api/clinics/:clinicId/staff", { schema: { params } }, async (request, reply) => {
     const result = await rpc(request, reply, "clinic_staff_list");
     if (result) return result.data;
+  });
+  app.get("/api/clinics/:clinicId/staff/signup-requests", { schema: { params } }, async (request, reply) => {
+    const result = await rpc(request, reply, "clinic_signup_list");
+    if (result) return { requests: result.data };
+  });
+  app.post("/api/clinics/:clinicId/staff/signup-requests/assign", { schema: { params, body: {
+    type: "object", additionalProperties: false, required: ["user_id", "role"], properties: { user_id: uuid, role },
+  } } }, async (request, reply) => {
+    const result = await rpc(request, reply, "clinic_signup_assign", {
+      p_user_id: request.body.user_id, p_role: request.body.role,
+    });
+    if (result) return { assigned: true };
+  });
+  app.post("/api/clinics/:clinicId/staff/signup-requests/decline", { schema: { params, body: {
+    type: "object", additionalProperties: false, required: ["user_id"], properties: { user_id: uuid },
+  } } }, async (request, reply) => {
+    const result = await rpc(request, reply, "clinic_signup_decline", { p_user_id: request.body.user_id });
+    if (result) return { declined: true };
   });
   app.post("/api/clinics/:clinicId/staff/role", { schema: { params, body: {
     type: "object", additionalProperties: false, required: ["user_id", "role"], properties: { user_id: uuid, role, custom_role_id: uuid },
