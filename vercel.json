@@ -1,7 +1,43 @@
 {
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/dashboard",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/patients/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/doctors/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/appointments/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/billing/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/set-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/register",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/register/complete",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login",
       "destination": "/index.html"
     }
   ]
