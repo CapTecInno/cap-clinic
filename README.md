@@ -271,11 +271,18 @@ shared by the deployed application, not a per-clinic branding setting.
    `.env.local`; these clinical endpoints need no service-role key. Optional server variables are
    `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The same authentication,
    validation and booking handlers run in development and standalone mode.
-7. For production, run the standalone Node API using `npm run api` and
-   reverse-proxy `/api` on the same HTTPS origin as the frontend. Standalone
-   settings are `API_PORT` (default `3001`) and `API_HOST` (default `127.0.0.1`).
-   Built frontend files alone do **not** run the API; the Vite development and
-   preview servers are not production application servers.
+7. For Vercel, configure `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_PUBLISHABLE_KEY` in the project's Production environment.
+   The Vercel function under `api/` serves the Fastify API; optional staff
+   invitations also need the server-only `SUPABASE_SECRET_KEY` (or legacy
+   `SUPABASE_SERVICE_ROLE_KEY`) and `STAFF_INVITE_REDIRECT_URL`. Never expose
+   those secret keys with a `VITE_` prefix. Deploy a preview and verify the
+   application before deploying to production. Alternatively, run the
+   standalone Node API using `npm run api` and reverse-proxy `/api` on the
+   same HTTPS origin as the frontend. Standalone settings are `API_PORT`
+   (default `3001`) and `API_HOST` (default `127.0.0.1`). Built frontend files
+   alone do **not** run the API; the Vite development and preview servers are
+   not production application servers.
 
 By default, administrators and receptionists can manage bookings; doctors have read-only
 access. After the access upgrade, the saved role permissions control individual actions. Terminal visits cannot be reopened; book a follow-up instead. New or
