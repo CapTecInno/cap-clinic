@@ -43,7 +43,7 @@ export default function RegisterCompletePage() {
     setSubmitting(true);
     setSubmitted(false);
     setError(null);
-    void supabase.rpc("clinic_signup_request", { p_clinic_id: clinicId })
+    void Promise.resolve(supabase.rpc("clinic_signup_request", { p_clinic_id: clinicId }))
       .then(({ error: requestError }) => {
         if (!active) return;
         if (requestError) throw requestError;
