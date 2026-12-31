@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Card, Checkbox, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from "antd";
 import { useNavigate } from "react-router-dom";
 import { useStaffAccess } from "../../../hooks/useStaffAccess";
+import { appUrl, appUrlIsLocal } from "../../../config/appUrl";
 import { permissionScreens, type EditableRole, type Permission } from "../../../config/permissions";
 import { clinicTime } from "../../appointments/appointment.utils";
 import { accessApi, type AccessDefinitions, type CustomRole, type RoleAssignment, type SignupRequest, type StaffDirectory, type StaffInvitation, type StaffMember } from "../access.api";
@@ -102,9 +103,13 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
     } }));
   };
   const copyRegistrationLink = async () => {
-    const link = new URL("/register", window.location.origin);
-    link.searchParams.set("clinicId", clinicId);
     setError(null); setSuccess(null);
+    if (appUrlIsLocal()) {
+      setError("This sign-up link points to a local development address. Set VITE_APP_URL to your deployed HTTPS app URL or copy the link from the deployed app.");
+      return;
+    }
+    const link = appUrl("/register");
+    link.searchParams.set("clinicId", clinicId);
     try {
       await navigator.clipboard.writeText(link.toString());
       setSuccess("Clinic registration link copied. New accounts remain pending until an administrator assigns a role.");

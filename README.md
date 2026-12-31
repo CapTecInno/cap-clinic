@@ -34,11 +34,15 @@ URL and **publishable** key:
 ```env
 VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+VITE_APP_URL=https://YOUR_DEPLOYED_APP_DOMAIN
 ```
 
 Find these values in your Supabase project's API settings. `.env.local` is
 ignored by Git; keep your local copy and do not commit it. The frontend requires
-the `VITE_` variable names shown above.
+the two Supabase `VITE_` variables shown above. Set `VITE_APP_URL` to the
+public HTTPS app URL when generating registration and email confirmation links.
+Do not use `localhost` or `127.0.0.1` for links that will be opened on another
+device.
 
 Never put a Supabase secret or service-role key in a `VITE_` variable or
 frontend code. The publishable key is intended for client use; database access
@@ -50,8 +54,13 @@ intended user. The user opens that clinic-specific link, creates an account,
 and confirms their email. Their request then appears under **Pending sign-up
 requests** on the same Staff access screen. The administrator reviews the
 request and assigns a role; only then can the user access clinic data.
-The Supabase Authentication redirect allowlist must include the application's
-`/register/complete` URL for confirmation links.
+In Supabase **Authentication > URL Configuration**, set **Site URL** to the
+public HTTPS app URL and add its `/register/complete` and `/set-password` URLs
+to the redirect allowlist. For the current Vercel deployment, use
+`https://clinic-captec.vercel.app` as the app URL. Keep the Site URL and
+allowlist aligned with `VITE_APP_URL`. In the confirmation email template, use
+`{{ .ConfirmationURL }}` for the confirmation link; do not hard-code a local
+URL or use a redirect that bypasses Supabase's requested redirect.
 
 ### 3. Start the app
 
@@ -350,15 +359,25 @@ run:
 
 - `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the frontend
   build.
+- `VITE_APP_URL=https://clinic-captec.vercel.app` for canonical registration,
+  confirmation, and password-reset links.
 - `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for the API function.
 - `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) and
   `STAFF_INVITE_REDIRECT_URL` only when staff invitations are enabled. Keep
   these server-only; never use a `VITE_` prefix for secrets.
+- Set `STAFF_INVITE_REDIRECT_URL` to
+  `https://clinic-captec.vercel.app/set-password` when using this Vercel domain.
 
 After deploying, `https://<your-domain>/api/health` should return
 `{"status":"ok"}`. An unauthenticated clinic API request should return a JSON
 401 response; an HTML response indicates the API function is not being reached.
 Redeploy after changing environment variables.
+
+When changing the app domain, update `VITE_APP_URL`, Supabase **Site URL**, the
+Supabase redirect allowlist, and `STAFF_INVITE_REDIRECT_URL` together. Signup,
+resend, and password-reset emails are blocked from using a loopback URL such as
+`127.0.0.1`; already-sent emails cannot be changed, so issue a fresh sign-up
+link after correcting the configuration.
 
 For other production hosts, run the Node API with `npm run api` and configure a
 same-origin reverse proxy that forwards `/api/*` to it. The Vite development

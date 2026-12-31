@@ -1,5 +1,6 @@
 
 import { supabase } from './client';
+import { appUrl, assertAppUrlIsShareable } from '../../config/appUrl';
 
 export interface RegisterPayload {
   fullName: string;
@@ -25,7 +26,8 @@ export const authService = {
   },
 
   async register(payload: RegisterPayload, clinicId: string) {
-    const redirect = new URL('/register/complete', window.location.origin);
+    assertAppUrlIsShareable();
+    const redirect = appUrl('/register/complete');
     redirect.searchParams.set('clinicId', clinicId);
     const { data, error } = await supabase.auth.signUp({
       email: payload.email,
@@ -44,7 +46,8 @@ export const authService = {
   },
 
   async resendConfirmation(email: string, clinicId: string) {
-    const redirect = new URL('/register/complete', window.location.origin);
+    assertAppUrlIsShareable();
+    const redirect = appUrl('/register/complete');
     redirect.searchParams.set('clinicId', clinicId);
     const { error } = await supabase.auth.resend({
       type: 'signup',
@@ -58,8 +61,9 @@ export const authService = {
   },
 
   async resetPassword(email: string) {
+    assertAppUrlIsShareable();
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/set-password`,
+      redirectTo: appUrl('/set-password').toString(),
     });
     if (error) throw error;
   },
