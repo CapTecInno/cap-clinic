@@ -16,6 +16,18 @@ export const app = buildApp({
 const ready = app.ready();
 
 export default async function handler(request, response) {
+  const requestUrl = new URL(request.url || "/", "http://localhost");
+  const apiPath = requestUrl.searchParams.get("__clinic_api_path");
+
+  if (!apiPath || apiPath.startsWith("/") || apiPath.split("/").some((segment) => segment === "." || segment === "..")) {
+    response.writeHead(400, { "content-type": "application/json; charset=utf-8" });
+    response.end(JSON.stringify({ message: "Invalid clinic API path." }));
+    return;
+  }
+
+  requestUrl.searchParams.delete("__clinic_api_path");
+  request.url = `/api/${apiPath}${requestUrl.search}`;
+
   await ready;
   return new Promise((resolve, reject) => {
     const cleanup = () => {

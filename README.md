@@ -338,11 +338,12 @@ invitations. Self-registration confirmation links redirect to
 
 ### Deploy to Vercel
 
-The repository includes Vercel Node.js functions at `api/[...path].mjs` and
-`api/clinics/[clinicId]/[...path].mjs` for health and clinic API endpoints.
-Keep the Vercel project root set to this repository. Use the Vite framework
-preset, `npm run build` as the build command, and `dist` as the output
-directory.
+The repository includes a Vercel Node.js function at `api/router.mjs`.
+`vercel.json` rewrites every `/api/*` request to this function while preserving
+the complete API path and query string, including deeply nested clinic routes.
+Keep that rewrite in place. Keep the Vercel project root set to this repository.
+Use the Vite framework preset, `npm run build` as the build command, and
+`dist` as the output directory.
 
 Configure these variables for each Vercel environment where the app should
 run:
