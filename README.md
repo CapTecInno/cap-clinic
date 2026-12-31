@@ -336,12 +336,32 @@ Authentication's redirect allowlist and configure email delivery before using
 invitations. Self-registration confirmation links redirect to
 `/register/complete`; allow that URL in Supabase Authentication as well.
 
-`npm run build` builds the frontend. The Vite development and preview servers
-are for local use, not production hosting. Production needs the Node API
-started separately with `npm run api` and a reverse proxy that serves `/api`
-on the same HTTPS origin as the frontend. Configure production credentials
-through the deployment environment/secret manager and review the deployment
-and database security before handling real data.
+### Deploy to Vercel
+
+The repository includes a Vercel Node.js function at `api/[...path].mjs` that
+serves all `/api/*` endpoints through the same-origin `/api` path. Keep the
+Vercel project root set to this repository. Use the Vite framework preset,
+`npm run build` as the build command, and `dist` as the output directory.
+
+Configure these variables for each Vercel environment where the app should
+run:
+
+- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the frontend
+  build.
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for the API function.
+- `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) and
+  `STAFF_INVITE_REDIRECT_URL` only when staff invitations are enabled. Keep
+  these server-only; never use a `VITE_` prefix for secrets.
+
+After deploying, `https://<your-domain>/api/health` should return
+`{"status":"ok"}`. An unauthenticated clinic API request should return a JSON
+401 response; an HTML response indicates the API function is not being reached.
+Redeploy after changing environment variables.
+
+For other production hosts, run the Node API with `npm run api` and configure a
+same-origin reverse proxy that forwards `/api/*` to it. The Vite development
+and preview servers are for local use, not production hosting. Review the
+deployment and database security before handling real data.
 
 ## Troubleshooting
 
