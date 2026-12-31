@@ -93,6 +93,14 @@ const MainLayout: React.FC = () => {
             enabled: defaultModules.settings && can("settings.view"),
         },
     ];
+    const mobilePriority = profile?.role === "administrator"
+        ? ["/dashboard", "/doctor-availability", "/appointments", "/patients"]
+        : profile?.role === "doctor"
+            ? ["/dashboard", "/doctor-availability", "/appointments", "/doctors"]
+            : ["/dashboard", "/patients", "/appointments", "/billing"];
+    const mobileNavigationItems = menuItems
+        .filter((item) => item.enabled && mobilePriority.includes(item.key))
+        .sort((left, right) => mobilePriority.indexOf(left.key) - mobilePriority.indexOf(right.key));
 
     const navigationExpanded = mobile || !collapsed;
     const navigation = <>
@@ -180,6 +188,34 @@ const MainLayout: React.FC = () => {
                 <Content className="app-content">
                     <Outlet />
                 </Content>
+                {mobile && <nav className="app-mobile-bottom-navigation" aria-label="Primary navigation">
+                    {mobileNavigationItems.map((item) => {
+                        const selected = `/${location.pathname.split("/")[1]}` === item.key;
+                        const label = item.key === "/doctor-availability" ? "Availability" : item.label;
+                        return <Button
+                            key={item.key}
+                            type="text"
+                            className={selected ? "app-mobile-nav-button selected" : "app-mobile-nav-button"}
+                            aria-label={item.label}
+                            aria-current={selected ? "page" : undefined}
+                            title={item.label}
+                            onClick={() => navigate(item.key)}
+                        >
+                            <span className="app-mobile-nav-icon">{item.icon}</span>
+                            <span className="app-mobile-nav-label">{label}</span>
+                        </Button>;
+                    })}
+                    <Button
+                        type="text"
+                        className="app-mobile-nav-button"
+                        aria-label="More navigation"
+                        aria-expanded={mobileMenuOpen}
+                        onClick={() => setMobileMenuOpen(true)}
+                    >
+                        <span className="app-mobile-nav-icon"><MenuOutlined /></span>
+                        <span className="app-mobile-nav-label">More</span>
+                    </Button>
+                </nav>}
             </Layout>
         </Layout>
     );

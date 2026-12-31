@@ -30,7 +30,36 @@
 .doctor-schedule-dialog .ant-table-thead > tr > th { background: #f8fafc; color: #75869e; font-size: 12px; }
 .doctor-schedule-dialog .ant-table-tbody > tr > td { color: #435b7a; font-size: 13px; }
 .doctor-schedule-dialog .ant-modal-footer { padding: 16px 24px; border-top-color: #edf1f7; }
+.doctor-availability-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+.doctor-availability-heading { min-width: 0; }
+.doctor-availability-heading h2.ant-typography { margin: 0 0 8px; color: #203653; font-size: 28px; letter-spacing: -.45px; }
+.doctor-availability-heading > .ant-typography { display: block; max-width: 720px; line-height: 1.65; }
+.doctor-availability-refresh { flex-shrink: 0; }
+.doctor-availability-doctor-list, .doctor-availability-record-list { display: grid; gap: 12px; }
+.doctor-availability-doctor, .doctor-availability-record { min-width: 0; padding: 16px; border: 1px solid #e7edf5; border-radius: 12px; background: #fff; }
+.doctor-availability-doctor-heading, .doctor-availability-record-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.doctor-availability-doctor-name { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.doctor-availability-doctor-name .ant-typography:first-child, .doctor-availability-record-heading .ant-typography { color: #203653; font-size: 15px; overflow-wrap: anywhere; }
+.doctor-availability-doctor-name .ant-typography-secondary { font-size: 12px; }
+.doctor-availability-doctor-heading .ant-tag { flex-shrink: 0; margin: 0; }
+.doctor-availability-account { display: grid; gap: 7px; margin-top: 16px; }
+.doctor-availability-account .ant-typography { font-size: 12px; }
+.doctor-availability-account-select { width: 100%; }
+.doctor-availability-doctor-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 13px; border-top: 1px solid #edf1f7; }
+.doctor-availability-doctor-footer > div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.doctor-availability-doctor-footer .ant-typography-secondary { font-size: 11px; }
+.doctor-availability-doctor-footer .ant-typography:not(.ant-typography-secondary) { color: #435b7a; font-size: 12px; overflow-wrap: anywhere; }
+.doctor-availability-mobile-toggle { min-width: 126px; min-height: 44px; height: auto; padding: 6px 10px; white-space: normal; line-height: 1.25; }
+.doctor-availability-record-heading .ant-tag { flex-shrink: 0; margin: 0; border: 0; border-radius: 6px; }
+.doctor-availability-record-details { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; color: #77869b; font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 575px) {
+  .doctor-availability-header { flex-direction: column; gap: 14px; margin-bottom: 18px; }
+  .doctor-availability-heading h2.ant-typography { font-size: 24px; }
+  .doctor-availability-refresh { width: 100%; }
+  .doctor-availability-doctors-card .ant-card-body,
+  .doctor-availability-records-card .ant-card-body { padding: 12px; }
+  .doctor-availability-doctor, .doctor-availability-record { padding: 14px; }
+  .doctor-availability-doctor-footer .ant-switch { flex-shrink: 0; }
   .doctor-schedule-dialog .ant-modal-header, .doctor-schedule-dialog .ant-modal-footer { padding: 16px; }
   .doctor-schedule-title { flex-wrap: wrap; gap: 10px; }
   .doctor-schedule-title > div { flex: 1 1 130px; }
