@@ -62,6 +62,12 @@ allowlist aligned with `VITE_APP_URL`. In the confirmation email template, use
 `{{ .ConfirmationURL }}` for the confirmation link; do not hard-code a local
 URL or use a redirect that bypasses Supabase's requested redirect.
 
+In Supabase **Authentication > Providers > Email**, enable email confirmations
+for signups. Configure a working SMTP provider and verified sender under
+**Project Settings > Authentication > SMTP Settings** for reliable delivery;
+the application can request a confirmation email but cannot override Supabase
+email-provider settings or guarantee delivery to the recipient's inbox.
+
 ### 3. Start the app
 
 ```powershell

@@ -25,10 +25,10 @@ interface RegisterFormValues {
 
 const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
     const [form] = Form.useForm<RegisterFormValues>();
+    const emailValue = Form.useWatch("email", form);
     const [loading, setLoading] = useState(false);
     const [resending, setResending] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [success, setSuccess] = useState<string | null>(null);
     const [resendSuccess, setResendSuccess] = useState<string | null>(null);
     const [pendingEmail, setPendingEmail] = useState("");
 
@@ -36,9 +36,9 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
     const navigate = useNavigate();
 
     const handleSubmit = async (values: RegisterFormValues) => {
+        if (pendingEmail) return;
         setLoading(true);
         setError(null);
-        setSuccess(null);
         setResendSuccess(null);
 
         try {
@@ -55,9 +55,6 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
             }
 
             setPendingEmail(values.email.trim());
-            setSuccess(
-                "Check your inbox and spam folder, then open the confirmation link to submit your clinic access request."
-            );
         } catch (err) {
             setError(
                 err instanceof Error
@@ -79,12 +76,11 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
         }
         setResending(true);
         setError(null);
-        setSuccess(null);
         setResendSuccess(null);
         try {
             await authService.resendConfirmation(email, clinicId);
             setPendingEmail(email);
-            setResendSuccess("If this address has an unconfirmed registration, a new confirmation email will arrive shortly.");
+            setResendSuccess("A new confirmation link has been requested. Check your inbox and spam folder.");
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to resend the confirmation email.");
         } finally {
@@ -102,23 +98,6 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
                     closable
                     className="mb-5"
                     onClose={() => setError(null)}
-                />
-            )}
-
-            {success && (
-                <Alert
-                    message={success}
-                    type="success"
-                    showIcon
-                    className="mb-5"
-                />
-            )}
-            {resendSuccess && (
-                <Alert
-                    message={resendSuccess}
-                    type="success"
-                    showIcon
-                    className="mb-5"
                 />
             )}
 
@@ -147,6 +126,7 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
                         prefix={<UserOutlined />}
                         placeholder="Enter your full name"
                         autoComplete="name"
+                        disabled={Boolean(pendingEmail)}
                     />
                 </Form.Item>
 
@@ -169,6 +149,7 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
                         prefix={<MailOutlined />}
                         placeholder="Enter your email"
                         autoComplete="email"
+                        disabled={Boolean(pendingEmail)}
                     />
                 </Form.Item>
 
@@ -191,6 +172,7 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
                         prefix={<LockOutlined />}
                         placeholder="Create a password"
                         autoComplete="new-password"
+                        disabled={Boolean(pendingEmail)}
                     />
                 </Form.Item>
 
@@ -221,6 +203,7 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
                         prefix={<LockOutlined />}
                         placeholder="Confirm your password"
                         autoComplete="new-password"
+                        disabled={Boolean(pendingEmail)}
                     />
                 </Form.Item>
 
@@ -231,6 +214,7 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
                         size="large"
                         block
                         loading={loading}
+                        disabled={Boolean(pendingEmail)}
                     >
                         Create Account
                     </Button>
@@ -241,10 +225,25 @@ const RegisterForm: React.FC<{ clinicId: string }> = ({ clinicId }) => {
                     loading={resending}
                     onClick={() => void handleResend()}
                     block
+                    disabled={!pendingEmail || !emailValue?.trim() || loading || resending}
+                    className="auth-resend-button"
                 >
                     Resend confirmation email
                 </Button>
-                {pendingEmail && <div className="text-center text-xs text-gray-500">Confirmation pending for {pendingEmail}</div>}
+                {pendingEmail && (
+                    <section className="auth-confirmation-status" role="status" aria-live="polite">
+                        <span className="auth-confirmation-icon" aria-hidden="true">
+                            <MailOutlined />
+                        </span>
+                        <div className="auth-confirmation-copy">
+                            <strong>Check your inbox</strong>
+                            <span>We requested a confirmation link for</span>
+                            <b>{pendingEmail}</b>
+                            <span>Open the link to verify your email and continue. Check your spam folder too.</span>
+                            {resendSuccess && <span className="auth-resend-feedback">{resendSuccess}</span>}
+                        </div>
+                    </section>
+                )}
             </Form>
         </div>
     );

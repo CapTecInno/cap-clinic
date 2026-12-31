@@ -2,6 +2,12 @@
 import { supabase } from './client';
 import { appUrl, assertAppUrlIsShareable } from '../../config/appUrl';
 
+function confirmationRedirect(clinicId: string): string {
+  const redirect = appUrl('/register/complete');
+  redirect.searchParams.set('clinicId', clinicId);
+  return redirect.toString();
+}
+
 export interface RegisterPayload {
   fullName: string;
   email: string;
@@ -27,13 +33,12 @@ export const authService = {
 
   async register(payload: RegisterPayload, clinicId: string) {
     assertAppUrlIsShareable();
-    const redirect = appUrl('/register/complete');
-    redirect.searchParams.set('clinicId', clinicId);
+    const emailRedirectTo = confirmationRedirect(clinicId);
     const { data, error } = await supabase.auth.signUp({
       email: payload.email,
       password: payload.password,
       options: {
-        emailRedirectTo: redirect.toString(),
+        emailRedirectTo,
         data: {
           full_name: payload.fullName,
         },
@@ -42,18 +47,27 @@ export const authService = {
 
     if (error) throw error;
 
+    // Supabase may return a user with no identities for an existing address
+    // rather than sending another signup email.
+    if (!data.session && data.user?.identities?.length === 0) {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: payload.email,
+        options: { emailRedirectTo },
+      });
+      if (resendError) throw resendError;
+    }
+
     return data;
   },
 
   async resendConfirmation(email: string, clinicId: string) {
     assertAppUrlIsShareable();
-    const redirect = appUrl('/register/complete');
-    redirect.searchParams.set('clinicId', clinicId);
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email,
       options: {
-        emailRedirectTo: redirect.toString(),
+        emailRedirectTo: confirmationRedirect(clinicId),
       },
     });
 
