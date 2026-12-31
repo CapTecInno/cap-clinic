@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Form, Input, Modal, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, Card, Empty, Form, Input, Modal, Select, Space, Table, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useStaffAccess, type StaffProfile } from "../../../hooks/useStaffAccess";
 import { supabase } from "../../../services/supabase/client";
 import { fetchAll } from "../../../services/supabase/fetchAll";
+import DirectorySearch from "../../../components/DirectorySearch";
+import { matchesDirectorySearch } from "../../../utils/directorySearch";
 
 interface Patient {
   id: string;
@@ -26,6 +28,15 @@ interface PatientValues {
   address?: string;
 }
 
+const searchCriteria = [
+  { value: "full_name", label: "Name" },
+  { value: "patient_number", label: "Patient number" },
+  { value: "date_of_birth", label: "Date of birth" },
+  { value: "phone", label: "Phone" },
+  { value: "email", label: "Email" },
+] as const;
+type SearchField = typeof searchCriteria[number]["value"];
+
 function ClinicPatients({ profile }: { profile: StaffProfile }) {
   const [form] = Form.useForm<PatientValues>();
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -35,12 +46,19 @@ function ClinicPatients({ profile }: { profile: StaffProfile }) {
   const [editing, setEditing] = useState<Patient | null>(null);
   const [open, setOpen] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [query, setQuery] = useState("");
+  const [searchField, setSearchField] = useState<SearchField | "all">("all");
+  const [page, setPage] = useState(1);
   const [numberPreview, setNumberPreview] = useState<string | null>(null);
   const [numberLoading, setNumberLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const canCreate = profile.permissions.includes("patients.create");
   const canEdit = profile.permissions.includes("patients.edit");
+  const filtered = patients.filter((patient) => matchesDirectorySearch(query,
+    searchField === "all" ? searchCriteria.map(({ value }) => patient[value]) : [patient[searchField]],
+    searchField === "all" || searchField === "phone" ? patient.phone : undefined));
+  const clearSearch = () => { setQuery(""); setSearchField("all"); setPage(1); };
 
   useEffect(() => {
     let active = true;
@@ -114,7 +132,22 @@ function ClinicPatients({ profile }: { profile: StaffProfile }) {
       {canCreate && <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/patients/new")}>Add Patient</Button>}
     </Space>
     {!open && error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-    <Card><Table rowKey="id" loading={loading} dataSource={patients} scroll={{ x: 700 }} columns={[
+    <Card>
+      <DirectorySearch<SearchField> label="Patients" criteria={searchCriteria} field={searchField} query={query}
+        placeholder={searchField === "all" ? "Search name, patient number, birth date (YYYY-MM-DD), phone or email"
+          : searchField === "date_of_birth" ? "Date of birth (YYYY-MM-DD)"
+          : `Search by ${searchCriteria.find(({ value }) => value === searchField)?.label.toLowerCase()}`}
+        onFieldChange={(field) => { setSearchField(field); setPage(1); }}
+        onQueryChange={(value) => { setQuery(value); setPage(1); }} onClear={clearSearch} />
+      <div className="directory-search-caption" role="status">
+        {loading ? "Loading patients..." : `Showing ${filtered.length} of ${patients.length} patients`}
+      </div>
+      <Table bordered rowKey="id" loading={loading} dataSource={filtered} scroll={{ x: 700 }}
+        pagination={{ current: page, onChange: (next) => setPage(next) }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={query.trim() ? "No patients match your search." : "No patients in this clinic."}>
+          {query.trim() && <Button onClick={clearSearch}>Clear search</Button>}
+        </Empty> }} columns={[
       { title: "Patient number", dataIndex: "patient_number" },
       { title: "Name", dataIndex: "full_name" },
       { title: "Date of birth", dataIndex: "date_of_birth", render: (value: string | null) => value || "—" },

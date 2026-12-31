@@ -384,6 +384,7 @@ const SuperAdminDashboard: React.FC = () => {
         }
       >
         <Table<Clinic>
+          bordered
           rowKey="id"
           columns={columns}
           dataSource={clinicData}

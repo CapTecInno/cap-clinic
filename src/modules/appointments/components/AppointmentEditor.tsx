@@ -7,6 +7,9 @@ import {
 import { clinicTime, clinicTimezone, isAppointmentStatus, nextStatuses, statusLabels } from "../appointment.utils";
 import RemoteSelect from "../../../components/RemoteSelect";
 import { useStaffAccess } from "../../../hooks/useStaffAccess";
+import { useDoctorAvailability } from "../../doctors/useDoctorAvailability";
+import DoctorAvailabilityTag from "../../doctors/components/DoctorAvailabilityTag";
+import { doctorSchedulesApi, weekdays, type DoctorSchedule } from "../../doctors/doctor-schedules.api";
 
 interface DirectorySelectProps {
   id?: string;
@@ -66,6 +69,25 @@ export default function AppointmentEditor({ clinicId, appointment, selectedDate,
   const date = Form.useWatch("date", form);
   const time = Form.useWatch("time", form);
   const duration = Form.useWatch("duration_minutes", form);
+  const doctorId: string | undefined = Form.useWatch("doctor_id", form);
+  const availability = useDoctorAvailability(doctorId ? clinicId : undefined, doctorId);
+  const [schedule, setSchedule] = useState<(DoctorSchedule & { clinicId: string }) | null>(null);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    setSchedule(null); setScheduleError(null);
+    if (!doctorId) { setScheduleLoading(false); return () => controller.abort(); }
+    setScheduleLoading(true);
+    void doctorSchedulesApi.get(clinicId, doctorId, controller.signal).then((result) => {
+      if (!controller.signal.aborted) setSchedule({ ...result, clinicId });
+    }).catch((err: unknown) => {
+      if (!controller.signal.aborted) setScheduleError(err instanceof Error ? err.message : "Unable to load the doctor's schedule.");
+    }).finally(() => { if (!controller.signal.aborted) setScheduleLoading(false); });
+    return () => controller.abort();
+  }, [clinicId, doctorId]);
+  const currentSchedule = schedule?.clinicId === clinicId && schedule?.doctor_id === doctorId ? schedule : null;
+  const scheduledDay = date ? currentSchedule?.weekly.find((day) => day.weekday === dayjs(date).day()) : undefined;
   const end = date && time && duration ? dayjs.tz(`${date} ${time}`, clinicTimezone).add(duration, "minute") : null;
 
   const save = async (values: EditorValues) => {
@@ -112,6 +134,27 @@ export default function AppointmentEditor({ clinicId, appointment, selectedDate,
           id: appointment.doctor_id, label: appointment.doctor_name || "Unavailable doctor", detail: null,
         } : undefined} />
       </Form.Item>
+      {doctorId && <div style={{ marginBottom: 20 }} aria-live="polite">
+        <Typography.Text>Doctor's current hospital status: </Typography.Text>
+        <DoctorAvailabilityTag status={availability.statuses.find((status) => status.doctor_id === doctorId)} loading={availability.loading} />
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+          Current presence only. New and rescheduled bookings must fit the doctor's weekly schedule.
+        </Typography.Paragraph>
+        {availability.error && <Alert type="error" showIcon message={availability.error} style={{ marginTop: 8 }} />}
+        {scheduleError && <Alert type="error" showIcon message={scheduleError} style={{ marginTop: 8 }} />}
+        {scheduleLoading && <Typography.Text type="secondary">Loading weekly schedule...</Typography.Text>}
+        {currentSchedule && <>
+          <Typography.Paragraph style={{ marginTop: 8, marginBottom: 0 }}>
+            Weekly hours ({currentSchedule.timezone}): {currentSchedule.weekly.length
+              ? currentSchedule.weekly.map((day) => `${weekdays[day.weekday]} ${day.start_time}-${day.end_time}`).join("; ")
+              : "No scheduled days. New bookings are blocked."}
+          </Typography.Paragraph>
+          {date && <Typography.Text type={scheduledDay ? "secondary" : "warning"}>
+            {scheduledDay ? `Selected day: ${scheduledDay.start_time}-${scheduledDay.end_time}. The full visit must fit.`
+              : "The doctor is not scheduled on the selected day."}
+          </Typography.Text>}
+        </>}
+      </div>}
       <Row gutter={16}>
         <Col xs={24} sm={12}><Form.Item name="date" label="Date" rules={[{ required: true, message: "Choose a date" }]}>
           <Input type="date" />
@@ -131,7 +174,7 @@ export default function AppointmentEditor({ clinicId, appointment, selectedDate,
       </Form.Item>
       <div className="appointment-editor-summary">
         <Typography.Text>Ends {end?.isValid() ? end.format("DD MMM, h:mm A") : "--"}</Typography.Text>
-        <Typography.Text type="secondary">Doctor and patient overlaps are checked when saving.</Typography.Text>
+        <Typography.Text type="secondary">Weekly doctor hours and doctor/patient overlaps are checked when saving.</Typography.Text>
       </div>
     </Form>
   </Modal>;

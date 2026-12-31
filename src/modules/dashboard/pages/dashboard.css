@@ -1,5 +1,5 @@
 
-.dashboard-page {
+.dashboard-page.legacy-dashboard {
   padding: 26px;
   min-height: 100%;
   background: #f5f7fc;
@@ -462,7 +462,7 @@
 /* Responsive */
 
 @media (max-width: 768px) {
-  .dashboard-page {
+  .dashboard-page.legacy-dashboard {
     padding: 16px;
   }
 
@@ -502,7 +502,7 @@
 }
 
 @media (max-width: 480px) {
-  .dashboard-page {
+  .dashboard-page.legacy-dashboard {
     padding: 12px;
   }
 

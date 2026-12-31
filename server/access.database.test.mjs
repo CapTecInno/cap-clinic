@@ -353,3 +353,242 @@ for (const roleType of ["text", "varchar(32)", "public.clinic_staff_role_type"])
     await database.exec("rollback");
   });
 }
+
+describe("doctor availability", () => {
+  const secondDoctor = "30000000-0000-4000-8000-000000000002";
+  const foreignDoctor = "30000000-0000-4000-8000-000000000003";
+  const list = async () => (await db.query("select public.clinic_doctor_availability_list($1) as value", [clinic])).rows[0].value;
+  const link = (id = doctor, userId = doctorUser, expectedUser = null) =>
+    db.query("select public.clinic_doctor_account_link($1,$2,$3,$4)", [clinic, id, userId, expectedUser]);
+  const record = async (available = true, version = 0, id = doctor) =>
+    (await db.query("select public.clinic_doctor_availability_save($1,$2,$3,$4) as value", [clinic, id, available, version])).rows[0].value;
+  const statuses = async (id = null) =>
+    (await db.query("select * from public.clinic_doctor_availability_status($1,$2)", [clinic, id])).rows;
+
+  before(async () => {
+    db = await createDatabase("text", true);
+    await db.query("insert into public.doctors values($1,$2,'Second Doctor','General'),($3,$4,'Foreign Doctor','General')",
+      [secondDoctor, clinic, foreignDoctor, otherClinic]);
+    await db.exec(await readFile(new URL("../supabase/existing_clinic_doctor_availability.sql", import.meta.url), "utf8"));
+  });
+  after(async () => db?.close());
+  beforeEach(async () => { await db.exec("begin"); await actor(admin); await db.exec("set local role authenticated"); });
+  afterEach(async () => db.exec("rollback"));
+
+  test("administrator links clinic doctor accounts, while doctors see and update only themselves", async () => {
+    assert.equal((await list()).doctors.length, 2);
+    assert.equal((await statuses(doctor))[0].available, false);
+    await actor(doctorUser);
+    assert.equal((await list()).doctors.length, 0);
+    await failure(() => record());
+    await failure(() => link());
+    await actor(admin);
+    await link();
+    await actor(doctorUser);
+    const directory = await list();
+    assert.deepEqual(directory.doctors.map((entry) => entry.doctor_id), [doctor]);
+    assert.deepEqual(directory.accounts, []);
+    const saved = await record();
+    assert.equal(saved.available, true);
+    assert.equal(saved.version, 1);
+    assert.ok(saved.recorded_at);
+    await failure(() => record(true, 0, secondDoctor));
+    assert.equal((await statuses(doctor))[0].available, true);
+    const records = (await list()).records;
+    assert.equal(records.length, 1);
+    assert.equal(records[0].recorded_by, doctorUser);
+    assert.equal(records[0].recorded_at, saved.recorded_at);
+    await record(false, 1);
+    assert.equal((await list()).records.length, 2);
+    assert.equal((await statuses(doctor))[0].available, false);
+  });
+
+  test("receptionists can read presence for booking, but cannot open management or write records", async () => {
+    await record();
+    await actor(receptionist);
+    assert.equal((await statuses(doctor))[0].available, true);
+    await failure(() => list());
+    await failure(() => record(false, 1));
+    await failure(() => link());
+    await actor(admin);
+    await changeRolePermissions("receptionist", []);
+    await actor(receptionist);
+    await failure(() => statuses());
+  });
+
+  test("cross-clinic records, non-doctor links, custom roles and anonymous access are rejected", async () => {
+    await failure(() => link(foreignDoctor), "P0002");
+    await failure(() => statuses(foreignDoctor), "P0002");
+    await failure(() => record(true, 0, foreignDoctor), "P0002");
+    await failure(() => link(doctor, receptionist), "22023");
+    await link();
+    await failure(() => link(secondDoctor), "22023");
+    await actor(receptionist);
+    await failure(() => db.query("select * from public.clinic_doctor_availability_status($1,null)", [otherClinic]));
+    await actor(admin);
+    const customRole = (await db.query("select public.clinic_role_save($1,null,null,'Assistant','',array['doctors.view']) as id", [clinic])).rows[0].id;
+    await db.query("select public.clinic_staff_assign_custom_role($1,$2,$3)", [clinic, doctorUser, customRole]);
+    await actor(doctorUser);
+    await failure(() => list());
+    await failure(() => record());
+    assert.equal((await statuses()).length, 2);
+    await db.exec("set local role anon");
+    await failure(() => statuses());
+    await failure(() => list());
+  });
+
+  test("stale and repeated toggles never overwrite status or add duplicate arrival records", async () => {
+    await failure(() => record(false), "22023");
+    await record();
+    await failure(() => record(false, 0), "40001");
+    await failure(() => record(true, 1), "22023");
+    assert.equal((await list()).records.length, 1);
+    assert.equal((await statuses(doctor))[0].version, 1);
+    await record(false, 1);
+    assert.deepEqual((await list()).records.map((entry) => entry.available), [false, true]);
+    assert.equal((await statuses(doctor))[0].version, 2);
+  });
+
+  test("account changes require the current link and a recorded departure, and direct writes are forbidden", async () => {
+    await link();
+    await failure(() => link(doctor, null), "40001");
+    await record();
+    await failure(() => link(doctor, null, doctorUser), "22023");
+    for (const table of ["doctor_accounts", "doctor_availability", "doctor_availability_records"]) {
+      await failure(() => db.query(`select * from public.${table}`));
+      await failure(() => db.query(`delete from public.${table}`));
+    }
+    await failure(() => db.query("update public.doctor_availability set available=false"));
+    await record(false, 1);
+    await link(doctor, null, doctorUser);
+    await actor(doctorUser);
+    await failure(() => record(true, 2));
+    assert.equal((await list()).records.length, 0);
+    await actor(admin);
+    assert.equal((await list()).records.length, 2);
+  });
+
+  test("current presence is informational and does not block a future appointment", async () => {
+    await db.query("select public.clinic_appointment_status($1,$2,1,'cancelled')", [clinic, appointment]);
+    const id = (await db.query(
+      "select public.clinic_appointment_save($1,null,null,$2,$3,'2099-01-05T09:00Z',30,'scheduled','') as id",
+      [clinic, patient, doctor],
+    )).rows[0].id;
+    assert.ok(id);
+    assert.equal((await statuses(doctor))[0].available, false);
+    await record();
+    assert.equal((await db.query("select id from public.clinic_appointment_list($1,'2099-01-05T00:00Z','2099-01-06T00:00Z')", [clinic])).rows[0].id, id);
+  });
+});
+
+describe("doctor schedules", () => {
+  const secondDoctor = "30000000-0000-4000-8000-000000000002";
+  const foreignDoctor = "30000000-0000-4000-8000-000000000003";
+  const weekday = new Date("2099-01-05T00:00:00Z").getUTCDay();
+  const hours = [{ weekday, start_time: "09:00", end_time: "10:00" }];
+  const get = async (id = doctor) => (await db.query("select public.clinic_doctor_schedule_get($1,$2) as value", [clinic, id])).rows[0].value;
+  const save = async (weekly = hours, version = 0, id = doctor) =>
+    (await db.query("select public.clinic_doctor_schedule_save($1,$2,$3,$4) as value", [clinic, id, version, JSON.stringify(weekly)])).rows[0].value;
+  const booking = async ({ start = "2099-01-05T03:30:00Z", duration = 30, id = null, version = null, status = "scheduled", doctorId = doctor } = {}) =>
+    (await db.query("select public.clinic_appointment_save($1,$2,$3,$4,$5,$6,$7,$8,'Test schedule') as id",
+      [clinic, id, version, patient, doctorId, start, duration, status])).rows[0].id;
+  before(async () => {
+    db = await createDatabase("text", true);
+    await db.query("insert into public.doctors values($1,$2,'Second Doctor','General'),($3,$4,'Foreign Doctor','General')",
+      [secondDoctor, clinic, foreignDoctor, otherClinic]);
+    await db.exec("update public.appointments set status='cancelled'");
+    for (const name of ["doctor_availability", "doctor_schedules"]) {
+      await db.exec(await readFile(new URL(`../supabase/existing_clinic_${name}.sql`, import.meta.url), "utf8"));
+    }
+  });
+  after(async () => db?.close());
+  beforeEach(async () => { await db.exec("begin"); await actor(admin); await db.exec("set local role authenticated"); });
+  afterEach(async () => db.exec("rollback"));
+
+  test("administrators edit all schedules, while linked doctors edit only their own and other staff are read-only", async () => {
+    assert.equal((await get()).version, 0);
+    await save();
+    await db.query("select public.clinic_doctor_account_link($1,$2,$3,null)", [clinic, doctor, doctorUser]);
+    await actor(doctorUser);
+    assert.equal((await get()).can_edit, true);
+    assert.equal((await get(secondDoctor)).can_edit, false);
+    await save([{ weekday, start_time: "10:00", end_time: "11:00" }], 1);
+    await failure(() => save(hours, 0, secondDoctor));
+    await actor(receptionist);
+    assert.equal((await get()).can_edit, false);
+    await failure(() => save(hours, 2));
+    await actor(admin);
+    const customRole = (await db.query("select public.clinic_role_save($1,null,null,'Schedule reader','',array['doctors.view']) as id", [clinic])).rows[0].id;
+    await db.query("select public.clinic_staff_assign_custom_role($1,$2,$3)", [clinic, doctorUser, customRole]);
+    await actor(doctorUser);
+    assert.equal((await get()).can_edit, false);
+    await failure(() => save(hours, 2));
+  });
+
+  test("invalid weekdays, duplicate days, reversed hours and stale versions do not replace the saved schedule", async () => {
+    const first = await save();
+    assert.deepEqual(first.weekly, hours);
+    assert.equal(first.timezone, "Asia/Colombo");
+    for (const weekly of [[...hours, ...hours], [{ weekday: 7, start_time: "09:00", end_time: "10:00" }],
+      [{ weekday, start_time: "10:00", end_time: "09:00" }], [{ weekday, start_time: "09:00", end_time: "09:00" }],
+      [{ weekday, start_time: "25:00", end_time: "26:00" }], [{ weekday, start_time: null, end_time: "10:00" }]]) {
+      await failure(() => save(weekly, 1), "22023");
+    }
+    await failure(() => save([], 0), "40001");
+    assert.deepEqual((await get()).weekly, hours);
+    assert.equal((await save([], 1)).version, 2);
+    await failure(() => booking(), "22023");
+  });
+
+  test("bookings use the clinic weekday and require the full duration, including exact boundaries", async () => {
+    await failure(() => booking(), "22023");
+    await save();
+    await failure(() => booking({ start: "2099-01-05T03:00:00Z" }), "22023");
+    await failure(() => booking({ start: "2099-01-05T04:00:01Z" }), "22023");
+    await failure(() => booking({ start: "2099-01-05T04:30:00Z" }), "22023");
+    await failure(() => booking({ start: "2099-01-06T03:30:00Z" }), "22023");
+    const first = await booking();
+    const second = await booking({ start: "2099-01-05T04:00:00Z" });
+    assert.ok(first && second);
+    assert.notEqual(first, second);
+    await failure(() => booking(), "23P01");
+  });
+
+  test("UTC date differences and midnight-spanning visits are checked in Asia/Colombo", async () => {
+    await save([{ weekday, start_time: "00:15", end_time: "01:00" }]);
+    const id = await booking({ start: "2099-01-04T18:45:00Z" });
+    assert.ok(id);
+    await failure(() => booking({ start: "2099-01-04T18:30:00Z", duration: 5 }), "22023");
+    await save([{ weekday: (weekday + 6) % 7, start_time: "23:00", end_time: "23:59" }], 1);
+    await failure(() => booking({ start: "2099-01-04T18:00:00Z", duration: 30 }), "22023");
+  });
+
+  test("schedule changes preserve existing bookings and cancellation, but rescheduling and changing doctors are checked", async () => {
+    await save();
+    const id = await booking();
+    await save([], 1);
+    await booking({ id, version: 1 });
+    await failure(() => booking({ id, version: 2, start: "2099-01-05T04:00:00Z" }), "22023");
+    await failure(() => booking({ id, version: 2, duration: 45 }), "22023");
+    await failure(() => booking({ id, version: 2, doctorId: secondDoctor }), "22023");
+    await booking({ id, version: 2, status: "cancelled" });
+    assert.equal((await db.query("select status from public.clinic_appointment_list($1,'2099-01-05T00:00Z','2099-01-06T00:00Z')", [clinic])).rows[0].status, "cancelled");
+  });
+
+  test("cross-clinic access, revoked read permissions and direct schedule writes are rejected", async () => {
+    await failure(() => get(foreignDoctor), "P0002");
+    await failure(() => save(hours, 0, foreignDoctor), "P0002");
+    for (const table of ["doctor_schedules", "doctor_schedule_hours"]) {
+      await failure(() => db.query(`select * from public.${table}`));
+      await failure(() => db.query(`delete from public.${table}`));
+    }
+    await changeRolePermissions("receptionist", []);
+    await actor(receptionist);
+    await failure(() => get());
+    await actor(admin);
+    await failure(() => db.query("select public.clinic_doctor_schedule_get($1,$2)", [otherClinic, foreignDoctor]));
+    await db.exec("set local role anon");
+    await failure(() => get());
+    await failure(() => save());
+  });
+});

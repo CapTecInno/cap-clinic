@@ -66,14 +66,14 @@ export default function RoleSettings({ clinicId }: { clinicId: string }) {
     {error && <Alert showIcon type="error" message={error} style={{ marginBottom: 16 }} />}
     {success && <Alert showIcon type="success" message={success} style={{ marginBottom: 16 }} />}
     <Card title="System roles" style={{ marginBottom: 20 }}>
-      <Table rowKey="name" pagination={false} dataSource={systemRoles} scroll={{ x: 650 }} columns={[
+      <Table bordered rowKey="name" pagination={false} dataSource={systemRoles} scroll={{ x: 650 }} columns={[
         { title: "Role", dataIndex: "name", render: (name: string) => <Space><Typography.Text strong>{name}</Typography.Text><Tag>Protected</Tag></Space> },
         { title: "Description", dataIndex: "description" },
         { title: "", key: "actions", render: () => <Button onClick={() => navigate("/settings/permissions")}>Permissions</Button> },
       ]} />
     </Card>
     <Card title="Custom clinic roles" loading={loading}>
-      <Table rowKey="id" dataSource={loaded ? roles : []} scroll={{ x: 650 }}
+      <Table bordered rowKey="id" dataSource={loaded ? roles : []} scroll={{ x: 650 }}
         locale={{ emptyText: loaded ? "No custom roles yet. Create a role to get started." : "Custom role definitions are unavailable." }}
         columns={[
           { title: "Role name", dataIndex: "name", render: (name: string) => <Typography.Text strong>{name}</Typography.Text> },

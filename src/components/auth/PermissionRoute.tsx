@@ -17,7 +17,9 @@ export function AccessLanding() {
     { module: "settings", path: "/settings", permission: "settings.view" },
   ];
   const first = routes.find((route) => defaultModules[route.module] && can(route.permission));
-  return first ? <Navigate to={first.path} replace /> : <Result status="403" title="No screens assigned" subTitle="Ask a clinic administrator to grant access to your role." />;
+  if (first) return <Navigate to={first.path} replace />;
+  if (profile.role === "administrator" || profile.role === "doctor") return <Navigate to="/doctor-availability" replace />;
+  return <Result status="403" title="No screens assigned" subTitle="Ask a clinic administrator to grant access to your role." />;
 }
 
 export default function PermissionRoute({ permission, create }: { permission: Permission; create?: Permission }) {

@@ -63,6 +63,27 @@ Open the local URL printed by Vite (normally `http://localhost:5173`). The
 Fastify API is mounted on the same origin under `/api`; you do not need to
 start a second API process. Restart Vite after changing `.env.local`.
 
+## Phone and tablet access
+
+The interface adapts to phones and tablets. Below 992px, use the header menu
+button to open navigation. Forms and dialogs fit the screen; wide data tables
+and the weekly appointment calendar scroll horizontally without hiding columns
+or actions.
+
+On another device, open the application's deployed **HTTPS URL**. `localhost`
+on a phone refers to the phone, not your development computer.
+
+For testing with synthetic data on trusted Wi-Fi only, run:
+
+```powershell
+npm run dev -- --host 0.0.0.0
+```
+
+Connect the phone or tablet to the same network and open the **Network** URL
+printed by Vite. Allow access only on your trusted private network; do not
+expose the development server to the public internet. Production access still
+requires reviewed hosting, authentication, and database policies as noted above.
+
 ## Supabase database requirements
 
 This application uses an existing clinic-scoped schema, including
@@ -204,11 +225,88 @@ integrations before applying:
    approve or decline in **Settings > Staff access**.
 7. To enable custom staff roles, apply
    `supabase/existing_clinic_roles.sql` **after** the access upgrade.
+8. To enable recorded doctor presence, apply
+   `supabase/existing_clinic_doctor_availability.sql` **after** the access and
+   custom roles upgrades.
+9. To enable recurring doctor hours and enforce them for new/rescheduled
+   appointments, apply `supabase/existing_clinic_doctor_schedules.sql`
+   **after** the doctor availability upgrade. Configure each doctor's weekly
+   hours before accepting new appointments.
 
 Do not apply these scripts to an unrelated or unreviewed schema. Existing
 restrictive policies, unexpected columns or constraints, custom triggers, and
 other privileged database functions may require a database specialist to adapt
 or reject an upgrade.
+
+## Interface styling
+
+Action buttons share the Doctors screen's modern rounded styling throughout
+the app, including dialogs and drawers. Primary, danger, disabled and
+icon-only buttons retain their distinct roles. Inline patient/invoice links
+and pagination keep their existing presentation.
+
+Create and update forms share rounded inputs, clearer labels and spacing,
+and softly bordered cards and dialogs. The main workspace, header and sidebar
+use rounded panels with responsive spacing. Validation states and existing
+form behavior are preserved.
+
+## Directory search
+
+Doctors and Patients have a search bar with **All fields** or a selected
+criterion. Doctors can be searched by name, specialization, registration
+number, phone or email. Patients can be searched by name, patient number,
+date of birth (`YYYY-MM-DD`), phone or email.
+
+Search is case-insensitive and supports partial matches; every entered word
+must match an allowed field. Phone searches ignore common spaces, brackets
+and separators. Results cover all loaded clinic records, not just the current
+table page. Changing the search returns to page one; **Clear search** restores
+the full list.
+
+## Doctor availability
+
+**Doctor Availability** is visible only to clinic administrators and doctors,
+not receptionists or custom roles. Administrators can link a doctor directory
+record to an existing doctor login account in the same clinic. Each account
+can be linked to one doctor per clinic; directory records still do not create
+login accounts.
+
+Doctors toggle their own status on when arriving at the hospital and off when
+leaving. Administrators can record any doctor's status. Each change stores the
+server timestamp and recording user, with the latest 100 arrival/departure
+records shown on the screen. Mark a doctor not available before changing their
+linked account.
+
+The Doctors directory shows **Available now**, and the appointment editor
+shows the selected doctor's current presence. These screens refresh status
+every 15 seconds and when returning to the window. Presence remains as
+recorded until toggled off; it does not reset automatically at midnight.
+It is informational, not a guarantee of availability at a future appointment
+time, and does not block bookings. Failed status reads show availability as
+unknown, not as an absence.
+
+## Doctor weekly schedules
+
+Open **Doctors > Actions > View** for a read-only view of the doctor's available
+days and times each week, with no editing controls or save action.
+Use **More > Schedule** to manage recurring weekly hours.
+Administrators can edit every doctor in their clinic; doctors
+can edit only the directory record linked to their login account through
+**Doctor Availability**. Other staff with Doctors or Appointments view access
+can read schedules but cannot edit them.
+
+Enable the working days and set one start/end time range per day, then select
+**Save schedule**. Times use **Asia/Colombo**, matching the current clinic
+configuration. The end must be later than the start on the same day;
+overnight shifts and date-specific exceptions are not supported.
+
+New and rescheduled appointments must fit entirely inside the doctor's weekly
+hours. An unconfigured schedule or no enabled days blocks new bookings.
+The appointment editor displays the selected doctor's hours, and database
+checks enforce them even if a client bypasses the screen. Existing appointments
+are not cancelled by schedule changes; unchanged visits can still be managed
+or cancelled. Changing the doctor, start time or duration checks the current
+schedule. Arrival/departure status remains separate and informational.
 
 ## Useful commands
 
@@ -221,7 +319,9 @@ or reject an upgrade.
 | `npm run test:dashboard` | Run dashboard API tests |
 | `npm run test:appointments` | Run appointment API and database tests |
 | `npm run test:billing` | Run billing API and database tests |
-| `npm run test:access` | Run staff access and role tests |
+| `npm run test:access` | Run staff access, role, doctor availability and weekly schedule database tests |
+| `node --test server\doctor-availability.test.mjs` | Run doctor availability and weekly schedule API tests |
+| `node --test server\directory-search.test.mjs` | Run doctor/patient directory search tests |
 
 Tests use synthetic fixtures and do not validate or connect to your Supabase
 project.

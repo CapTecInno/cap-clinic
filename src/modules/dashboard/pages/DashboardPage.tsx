@@ -228,7 +228,7 @@ const DashboardPage: React.FC = () => {
   ];
 
   return (
-    <div className="dashboard-page">
+    <div className="dashboard-page legacy-dashboard">
       <Alert
         message="Demo dashboard: all statistics, appointments, and activities shown are sample data."
         type="info"
@@ -525,6 +525,7 @@ const DashboardPage: React.FC = () => {
         }
       >
         <Table
+          bordered
           rowKey="id"
           columns={appointmentColumns}
           dataSource={appointments}

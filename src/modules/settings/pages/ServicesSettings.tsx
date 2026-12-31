@@ -87,7 +87,7 @@ export default function ServicesSettings({ profile }: { profile: StaffProfile })
     </Space>
     <Typography.Paragraph type="secondary">Active service prices are used when creating invoices. Doctor-specific rates are not configured here.</Typography.Paragraph>
     {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-    <Card><Table rowKey="id" loading={loading} dataSource={services} scroll={{ x: 700 }} columns={[
+    <Card><Table bordered rowKey="id" loading={loading} dataSource={services} scroll={{ x: 700 }} columns={[
       { title: "Service", dataIndex: "name" },
       { title: "Description", dataIndex: "description" },
       { title: "Base price", dataIndex: "price", render: (price: string) => `${clinicConfig.locale.currency} ${price}` },

@@ -135,3 +135,12 @@
   .clinic-overview .overview-chart-legend { justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { .clinic-overview *, .clinic-overview *::before, .clinic-overview *::after { transition: none !important; } }
+@media (max-width: 575px) {
+  .clinic-overview .overview-panel .ant-card-body { padding: 16px; }
+  .clinic-overview .overview-flow-summary, .clinic-overview .overview-chart-legend, .clinic-overview .overview-agenda-caption { flex-wrap: wrap; }
+  .clinic-overview .overview-flow-summary > div { min-width: 0; }
+  .clinic-overview .overview-welcome-copy, .clinic-overview .overview-shortcut-list strong, .clinic-overview .overview-shortcut-list small { overflow-wrap: anywhere; }
+}
+@media (max-width: 375px) {
+  .clinic-overview .overview-metrics, .clinic-overview .overview-loading { grid-template-columns: minmax(0, 1fr); }
+}

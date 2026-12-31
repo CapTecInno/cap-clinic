@@ -14,6 +14,7 @@ import AuthLayout from "../layouts/AuthLayout";
 import LiveDashboardPage from "../modules/dashboard/pages/LiveDashboardPage";
 import PatientsPage from "../modules/patients/pages/PatientsPage";
 import DoctorsPage from "../modules/doctors/pages/DoctorsPage";
+import DoctorAvailabilityPage from "../modules/doctors/pages/DoctorAvailabilityPage";
 import AppointmentsPage from "../modules/appointments/pages/AppointmentsPage";
 import BillingPage from "../modules/billing/pages/BillingPage";
 import SettingsPage from "../modules/settings/pages/SettingsPage";
@@ -59,6 +60,7 @@ const AppRouter: React.FC = () => {
             <Route element={<PermissionRoute permission="dashboard.view" />}><Route path="/dashboard" element={<LiveDashboardPage />} /></Route>
             <Route element={<PermissionRoute permission="patients.view" create="patients.create" />}><Route path="/patients/*" element={<PatientsPage />} /></Route>
             <Route element={<PermissionRoute permission="doctors.view" create="doctors.create" />}><Route path="/doctors/*" element={<DoctorsPage />} /></Route>
+            <Route path="/doctor-availability" element={<DoctorAvailabilityPage />} />
             <Route element={<PermissionRoute permission="appointments.view" create="appointments.create" />}><Route path="/appointments/*" element={<AppointmentsPage />} /></Route>
             <Route element={<PermissionRoute permission="billing.view" create="billing.create" />}><Route path="/billing/*" element={<BillingPage />} /></Route>
             <Route element={<PermissionRoute permission="settings.view" />}><Route path="/settings/*" element={<SettingsPage />} /></Route>

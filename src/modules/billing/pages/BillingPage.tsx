@@ -142,7 +142,7 @@ function ClinicBilling({ profile }: { profile: StaffProfile }) {
       </div>
       <div className="billing-list-caption"><span>{loading ? "Loading invoices..." : error ? "Invoices unavailable" : `${filtered.length} invoices`} / {zone}</span>
         {historical > 0 && <span>{historical} historical invoice{historical === 1 ? "" : "s"} excluded from paid and outstanding totals.</span>}</div>
-      <Table rowKey="id" loading={loading} dataSource={error ? [] : filtered} scroll={{ x: 1000 }} pagination={{ pageSize: 10, showSizeChanger: false }}
+      <Table bordered rowKey="id" loading={loading} dataSource={error ? [] : filtered} scroll={{ x: 1000 }} pagination={{ pageSize: 10, showSizeChanger: false }}
         locale={{ emptyText: <Empty description={error ? "Invoices could not be loaded." : query || status ? "No invoices match your filters." : "No invoices in this period."}>
           {canCreate && !error && !query && !status && <Button type="primary" onClick={() => navigate("/billing/new")}>Create your first invoice</Button>}
         </Empty> }} columns={[
@@ -161,7 +161,7 @@ function ClinicBilling({ profile }: { profile: StaffProfile }) {
         <div className="billing-detail-header"><div><div className="billing-eyebrow">INVOICE</div><Typography.Title level={3}>{detail.invoice.invoice_number}</Typography.Title>
           <Typography.Text type="secondary">{dayjs(detail.invoice.issued_at).tz(zone).format("DD MMM YYYY, h:mm A")}</Typography.Text></div><InvoiceStatus invoice={detail.invoice} /></div>
         <div className="billing-detail-patient"><span>Bill to</span><strong>{detail.invoice.patient_name || "Unavailable patient"}</strong><small>{detail.invoice.patient_number || "No patient number"}</small></div>
-        {detail.items !== null && <Table rowKey="id" size="small" pagination={false} dataSource={detail.items} scroll={{ x: 500 }} columns={[
+        {detail.items !== null && <Table bordered rowKey="id" size="small" pagination={false} dataSource={detail.items} scroll={{ x: 500 }} columns={[
           { title: "Service", dataIndex: "description" }, { title: "Qty", dataIndex: "quantity", align: "right" },
           { title: "Unit price", dataIndex: "unit_price", align: "right", render: (value: string) => money(value, detail.invoice.currency) },
           { title: "Amount", dataIndex: "line_total", align: "right", render: (value: string) => money(value, detail.invoice.currency) },

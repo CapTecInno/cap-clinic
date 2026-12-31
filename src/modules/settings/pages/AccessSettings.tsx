@@ -117,7 +117,7 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
     <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
       <div><Typography.Title level={2}>{mode === "permissions" ? "System permission grants" : "Staff access"}</Typography.Title>
         <Typography.Text type="secondary">{mode === "permissions" ? "Choose screen and action permissions for each existing staff role." : "Invite staff or share a clinic-specific registration link. New signup requests need administrator approval."}</Typography.Text></div>
-      <Space><Button loading={loading} disabled={saving} onClick={() => { refreshAccess(); setRevision((value) => value + 1); }}>Reload</Button>
+      <Space wrap><Button loading={loading} disabled={saving} onClick={() => { refreshAccess(); setRevision((value) => value + 1); }}>Reload</Button>
         {mode === "staff" && <>
           <Button disabled={saving || accessSetupRequired || signupLoading || signupClinicId !== clinicId || Boolean(signupError)} onClick={() => void copyRegistrationLink()}>Copy sign-up link</Button>
           <Button type="primary" disabled={saving || accessSetupRequired} onClick={() => { form.resetFields(); setInvitationKey(crypto.randomUUID()); setError(null); }}>Invite staff</Button>
@@ -131,7 +131,7 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
       : mode === "permissions" ? <Card loading={loading}>
       <Typography.Paragraph>Administrators retain all permissions. Settings and staff management cannot be granted to other roles. Create, edit and workflow actions require View for the same screen. Dashboard requires viewing Patients, Doctors and Appointments.</Typography.Paragraph>
       <Button type="link" onClick={() => navigate("/settings/roles")}>Manage custom roles and their permissions</Button>
-      {definitions && <><Table rowKey="key" pagination={false} scroll={{ x: 650 }} dataSource={permissionRows} columns={[
+      {definitions && <><Table bordered rowKey="key" pagination={false} scroll={{ x: 650 }} dataSource={permissionRows} columns={[
         { title: "Screen", dataIndex: "screen" }, { title: "Permission", dataIndex: "action" },
         { title: "Administrator", render: () => <Checkbox checked disabled aria-label="Administrator permission (fixed)" /> },
         ...(["doctor", "receptionist"] as EditableRole[]).map((role) => ({
@@ -142,7 +142,7 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
       ]} /><Button type="primary" loading={saving} style={{ marginTop: 20 }} onClick={() => void run(() => accessApi.save(clinicId, definitions), "Role permissions saved. Database checks apply to subsequent operations; other screens refresh permissions on focus or within a minute.")}>Save permissions</Button></>}
     </Card> : <>
       <Card loading={loading} title="Clinic staff">
-        <Table rowKey="user_id" dataSource={directory?.staff || []} scroll={{ x: 700 }} columns={[
+        <Table bordered rowKey="user_id" dataSource={directory?.staff || []} scroll={{ x: 700 }} columns={[
           { title: "Name", dataIndex: "full_name" }, { title: "Authentication email", dataIndex: "email" },
           { title: "Role", dataIndex: "role", render: (role: string, member: StaffMember) => <Tag>{member.role_name || roleLabel(role)}</Tag> },
           { title: "Last sign in", dataIndex: "last_sign_in_at", render: (date: string | null) => date ? clinicTime(date).format("DD MMM YYYY, h:mm A") : "Not signed in yet" },
@@ -153,7 +153,7 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
       </Card>
       <Card title="Recent invitations" style={{ marginTop: 20 }}>
         <Typography.Paragraph type="secondary">If delivery is uncertain, Check delivery reconciles the Authentication account without sending another email. Cancel closes an unconfirmed request; it does not delete an account or revoke an email already sent.</Typography.Paragraph>
-        <Table rowKey="id" dataSource={directory?.invitations || []} scroll={{ x: 650 }} columns={[
+        <Table bordered rowKey="id" dataSource={directory?.invitations || []} scroll={{ x: 650 }} columns={[
           { title: "Email", dataIndex: "email" }, { title: "Role", dataIndex: "role", render: (role: string, invitation: StaffDirectory["invitations"][number]) => invitation.role_name || roleLabel(role) },
           { title: "Status", dataIndex: "state", render: (state: string) => <Tag>{state === "sending" ? "Delivery / access unconfirmed" : state}</Tag> },
           { title: "Requested", dataIndex: "created_at", render: (date: string) => clinicTime(date).format("DD MMM YYYY, h:mm A") },
@@ -167,7 +167,7 @@ export default function AccessSettings({ clinicId, mode }: { clinicId: string; m
         <Typography.Paragraph type="secondary">Only users who have confirmed their email and requested access through this clinic's registration link appear here. Assigning a role grants clinic access; declining does not delete the user's account.</Typography.Paragraph>
         {signupError
           ? <Alert type="info" showIcon message="Pending sign-up requests are not available." description={signupError} />
-          : <Table rowKey="user_id" dataSource={signupClinicId === clinicId ? signupRequests : []} pagination={false} scroll={{ x: 650 }} columns={[
+          : <Table bordered rowKey="user_id" dataSource={signupClinicId === clinicId ? signupRequests : []} pagination={false} scroll={{ x: 650 }} columns={[
             { title: "Name", dataIndex: "full_name" },
             { title: "Authentication email", dataIndex: "email" },
             { title: "Requested", dataIndex: "requested_at", render: (date: string) => clinicTime(date).format("DD MMM YYYY, h:mm A") },

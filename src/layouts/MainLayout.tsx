@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Layout, Menu, Button, Avatar, Typography, message, Select } from "antd";
+import React, { useEffect, useState } from "react";
+import { Layout, Menu, Button, Avatar, Drawer, Grid, Typography, message, Select } from "antd";
 
 import {
     DashboardOutlined,
@@ -11,6 +11,8 @@ import {
     MenuFoldOutlined,
     MenuUnfoldOutlined,
     LogoutOutlined,
+    MedicineBoxOutlined,
+    MenuOutlined,
 } from "@ant-design/icons";
 
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -25,12 +27,18 @@ const { Text } = Typography;
 
 const MainLayout: React.FC = () => {
     const [collapsed, setCollapsed] = useState(false);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const screens = Grid.useBreakpoint();
+    const mobile = !screens.lg;
     const { profile, clinics, selectClinic, can } = useStaffAccess();
     const clinicName = clinicConfig.clinicName;
     const { logout } = useAuth();
 
     const navigate = useNavigate();
     const location = useLocation();
+    useEffect(() => {
+        setMobileMenuOpen(false);
+    }, [mobile, location.pathname, profile?.clinic_id]);
 
     const handleLogout = async () => {
         try {
@@ -61,6 +69,12 @@ const MainLayout: React.FC = () => {
             enabled: defaultModules.doctors && can("doctors.view"),
         },
         {
+            key: "/doctor-availability",
+            icon: <MedicineBoxOutlined />,
+            label: "Doctor Availability",
+            enabled: profile?.role === "administrator" || profile?.role === "doctor",
+        },
+        {
             key: "/appointments",
             icon: <CalendarOutlined />,
             label: "Appointments",
@@ -80,77 +94,72 @@ const MainLayout: React.FC = () => {
         },
     ];
 
+    const navigationExpanded = mobile || !collapsed;
+    const navigation = <>
+        <div className="sidebar-brand">
+            <ClinicLogo />
+            {navigationExpanded && <div>
+                <div className="brand-title">{clinicName}</div>
+                <div className="brand-subtitle">Management System</div>
+            </div>}
+        </div>
+        <div className="sidebar-section-label">{navigationExpanded && "MAIN MENU"}</div>
+        <Menu theme="dark" mode="inline" inlineCollapsed={!navigationExpanded}
+            selectedKeys={[`/${location.pathname.split("/")[1]}`]}
+            items={menuItems.filter((item) => item.enabled).map(({ key, icon, label }) => ({ key, icon, label }))}
+            onClick={({ key }) => { setMobileMenuOpen(false); navigate(key); }} />
+        <div className="sidebar-footer">{navigationExpanded && "Powered by Cap Tec Innovations"}</div>
+    </>;
+
     return (
         <Layout className="app-layout">
-            <Sider
+            {!mobile && <Sider
                 trigger={null}
                 collapsible
                 collapsed={collapsed}
                 width={250}
-                className="app-sidebar"
+                className="app-sidebar app-desktop-navigation"
+                id="desktop-clinic-navigation"
             >
-                <div className="sidebar-brand">
-                    <ClinicLogo />
-
-                    {!collapsed && (
-                        <div>
-                            <div className="brand-title">{clinicName}</div>
-                            <div className="brand-subtitle">Management System</div>
-                        </div>
-                    )}
-                </div>
-
-                <div className="sidebar-section-label">
-                    {!collapsed && "MAIN MENU"}
-                </div>
-
-                <Menu
-                    theme="dark"
-                    mode="inline"
-                    selectedKeys={[`/${location.pathname.split("/")[1]}`]}
-                    items={menuItems
-                        .filter((item) => item.enabled)
-                        .map(({ key, icon, label }) => ({
-                            key,
-                            icon,
-                            label,
-                        }))}
-                    onClick={({ key }) => navigate(key)}
-                />
-
-                <div className="sidebar-footer">
-                    {!collapsed && "Powered by Cap Tec Innovations"}
-                </div>
-            </Sider>
+                {navigation}
+            </Sider>}
+            {mobile && <Drawer title="Clinic navigation" placement="left" width="min(280px, 88vw)"
+                className="app-mobile-navigation" bodyStyle={{ padding: 0 }} visible={mobileMenuOpen}
+                onClose={() => setMobileMenuOpen(false)}>
+                <div className="app-sidebar app-mobile-sidebar" id="mobile-clinic-navigation">{navigation}</div>
+            </Drawer>}
 
             <Layout>
                 <Header className="app-header">
                     <div className="header-left">
                         <Button
                             type="text"
+                            aria-label={mobile ? "Open navigation" : collapsed ? "Expand navigation" : "Collapse navigation"}
+                            aria-expanded={mobile ? mobileMenuOpen : !collapsed}
+                            aria-controls={mobile ? "mobile-clinic-navigation" : "desktop-clinic-navigation"}
                             icon={
-                                collapsed
+                                mobile ? <MenuOutlined /> : collapsed
                                     ? <MenuUnfoldOutlined />
                                     : <MenuFoldOutlined />
                             }
-                            onClick={() => setCollapsed(!collapsed)}
+                            onClick={() => mobile ? setMobileMenuOpen(true) : setCollapsed(!collapsed)}
                         />
 
                         <ClinicLogo className="header-clinic-logo" />
                         <Text strong className="header-clinic-name">
                             {clinicName}
                         </Text>
-                        {clinics.length > 1 && (
-                            <Select
-                                aria-label="Select clinic"
-                                placeholder="Select clinic"
-                                value={profile?.clinic_id}
-                                onChange={selectClinic}
-                                options={clinics.map((clinic) => ({ value: clinic.id, label: clinic.name }))}
-                                style={{ minWidth: 180 }}
-                            />
-                        )}
                     </div>
+                    {clinics.length > 1 && (
+                        <Select
+                            className="header-clinic-select"
+                            aria-label="Select clinic"
+                            placeholder="Select clinic"
+                            value={profile?.clinic_id}
+                            onChange={selectClinic}
+                            options={clinics.map((clinic) => ({ value: clinic.id, label: clinic.name }))}
+                        />
+                    )}
 
                     <div className="header-right">
                         <Avatar
@@ -162,8 +171,8 @@ const MainLayout: React.FC = () => {
                             <Text strong>{profile?.full_name || "Staff"}</Text>
                             <Text type="secondary">{profile?.role_name || profile?.role || "No staff access"}</Text>
                         </div>
-                        <Button type="text" icon={<LogoutOutlined />} onClick={() => void handleLogout()}>
-                            Sign out
+                        <Button type="text" aria-label="Sign out" title="Sign out" icon={<LogoutOutlined />} onClick={() => void handleLogout()}>
+                            {!mobile && "Sign out"}
                         </Button>
                     </div>
                 </Header>

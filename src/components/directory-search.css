@@ -1,0 +1,13 @@
+.directory-search { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.directory-search .directory-search-field { flex: 0 0 190px; }
+.directory-search .ant-select-selector,
+.directory-search .ant-input-affix-wrapper,
+.directory-search .ant-btn { border-radius: 8px; }
+.directory-search .ant-input-affix-wrapper { flex: 1 1 280px; min-width: 0; padding: 7px 12px; border-color: #e3eaf3; }
+.directory-search .ant-input-prefix { margin-right: 8px; color: #8a98ab; }
+.directory-search .ant-btn { color: #246feb; font-size: 12px; }
+.directory-search-caption { margin-bottom: 16px; color: #7c8ca2; font-size: 12px; }
+@media (max-width: 575px) {
+  .directory-search .directory-search-field,
+  .directory-search .ant-input-affix-wrapper { flex: 1 1 100%; width: 100%; min-width: 0; }
+}

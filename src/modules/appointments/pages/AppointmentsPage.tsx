@@ -185,7 +185,7 @@ function ClinicAppointments({ profile }: { profile: StaffProfile }) {
           <Tag className="appointment-timezone"><ClockCircleOutlined /> Clinic time</Tag>
         </div>
         {loading ? <Skeleton active paragraph={{ rows: 7 }} /> : error ? <Empty description="The schedule could not be loaded." /> : view === "list" ?
-          <Table rowKey="id" dataSource={filtered} scroll={{ x: 850 }} pagination={{ pageSize: 10, showSizeChanger: false }} columns={[
+          <Table bordered rowKey="id" dataSource={filtered} scroll={{ x: 850 }} pagination={{ pageSize: 10, showSizeChanger: false }} columns={[
             { title: "Time", dataIndex: "appointment_date", render: (value: string, item: Appointment) => <div><strong>{clinicTime(value).format("h:mm A")}</strong><div className="appointment-muted">{clinicTime(value).format("DD MMM")} / {item.duration_minutes ? `${item.duration_minutes} min` : "Duration not set"}</div></div> },
             { title: "Patient", dataIndex: "patient_name", render: (value: string | null, item: Appointment) => <Button type="link" className="appointment-patient-link" onClick={() => setDetail(item)}>{value || "Unavailable patient"}<small>{item.patient_number}</small></Button> },
             { title: "Doctor", dataIndex: "doctor_name", render: (value: string | null) => value || "Not assigned" },

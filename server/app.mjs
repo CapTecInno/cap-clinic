@@ -5,6 +5,8 @@ import { registerBillingRoutes } from "./billing.mjs";
 import { registerDashboardRoutes } from "./dashboard.mjs";
 import { registerStaffRoutes } from "./staff.mjs";
 import { registerRoleRoutes } from "./roles.mjs";
+import { registerDoctorAvailabilityRoutes } from "./doctor-availability.mjs";
+import { registerDoctorScheduleRoutes } from "./doctor-schedules.mjs";
 
 const uuid = { type: "string", format: "uuid" };
 const params = { type: "object", required: ["clinicId"], properties: { clinicId: uuid } };
@@ -15,7 +17,9 @@ export function buildApp({ url, key, clientFactory = createClient, logger = true
   app.decorateRequest("database", null);
   app.decorateRequest("userId", null);
   app.setErrorHandler((error, request, reply) => {
-    const feature = /\/(access|staff|roles)(\/|$)/.test(request.routeOptions.url || "") ? "staff" : request.routeOptions.url?.includes("/billing") ? "billing"
+    const feature = request.routeOptions.url?.endsWith("/schedule") ? "doctor schedule"
+      : request.routeOptions.url?.includes("/doctor-availability") ? "doctor availability"
+      : /\/(access|staff|roles)(\/|$)/.test(request.routeOptions.url || "") ? "staff" : request.routeOptions.url?.includes("/billing") ? "billing"
       : request.routeOptions.url?.endsWith("/dashboard") ? "dashboard" : "appointment";
     if (error.validation) return reply.code(400).send({ message: `Check the ${feature} fields and try again.` });
     const status = error.statusCode;
@@ -32,7 +36,9 @@ export function buildApp({ url, key, clientFactory = createClient, logger = true
       reply.header("Cache-Control", "no-store");
       const authorization = request.headers.authorization;
       if (!authorization?.startsWith("Bearer ") || authorization.length > 8192) {
-        return reply.code(401).send({ message: request.routeOptions.url?.includes("/billing") ? "Sign in to manage billing."
+        return reply.code(401).send({ message: request.routeOptions.url?.endsWith("/schedule") ? "Sign in to view doctor schedules."
+          : request.routeOptions.url?.includes("/doctor-availability") ? "Sign in to view doctor availability."
+          : request.routeOptions.url?.includes("/billing") ? "Sign in to manage billing."
           : request.routeOptions.url?.endsWith("/dashboard") ? "Sign in to view the dashboard." : "Sign in to manage appointments." });
       }
       const database = clientFactory(url, key, {
@@ -63,6 +69,8 @@ export function buildApp({ url, key, clientFactory = createClient, logger = true
     registerDashboardRoutes(secured);
     registerStaffRoutes(secured, { url, invitationKey, invitationRedirect, invitationClientFactory });
     registerRoleRoutes(secured);
+    registerDoctorAvailabilityRoutes(secured);
+    registerDoctorScheduleRoutes(secured);
 
     secured.get("/api/clinics/:clinicId/appointments", {
       schema: {
