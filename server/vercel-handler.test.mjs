@@ -6,8 +6,10 @@ process.env.VITE_SUPABASE_URL = "https://example.invalid";
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "test-key";
 
 const { app, default: handler } = await import("../api/[...path].mjs");
+const { default: clinicHandler } = await import("../api/clinics/[clinicId]/[...path].mjs");
 const server = createServer((request, response) => {
-  void handler(request, response);
+  const routeHandler = request.url?.startsWith("/api/clinics/") ? clinicHandler : handler;
+  void routeHandler(request, response);
 });
 
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -27,7 +29,7 @@ test("Vercel handler serves the API health route", async () => {
   assert.deepEqual(await response.json(), { status: "ok" });
 });
 
-test("shared Vercel handler serves clinic API routes as JSON", async () => {
+test("nested Vercel handler serves clinic API routes as JSON", async () => {
   const clinicId = "00000000-0000-4000-8000-000000000001";
   const routes = [
     `/api/clinics/${clinicId}/access`,
